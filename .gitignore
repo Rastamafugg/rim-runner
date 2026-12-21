@@ -1,0 +1,5 @@
+build/
+cfg/
+snap/
+**/__pycache__/
+*.pyc
