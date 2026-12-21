@@ -6,8 +6,8 @@ import re
 import unittest
 
 from gen_assets import (
-    COBRA_VERTICES, NEAR_Z, Q14_ONE, SRC, cross, dot, matrix, reciprocal_table,
-    rotation_matrix, subtract,
+    ARENA, COBRA_VERTICES, NEAR_Z, Q14_ONE, SRC, VERT_SIZE, VIPER_VERTICES,
+    cross, dot, matrix, reciprocal_table, rotation_matrix, subtract,
 )
 
 CONSTANTS = {
@@ -100,6 +100,7 @@ class Math3DTest(unittest.TestCase):
               20 * sign if axis == 2 else 0)
              for axis in range(3) for sign in (-1, 1)],
             COBRA_VERTICES,
+            VIPER_VERTICES,
         )
         # Test all vertex pairs, including the mesh edges and internal diagonals.
         segments = []
@@ -116,6 +117,7 @@ class Math3DTest(unittest.TestCase):
                          (0, 2, camera_cos, camera_sin))),
             ((-18, 24, -10), "COBRA_REPAIR", ((0, 2, *steps["COBRA"]),)),
             ((29, -32, 13), "STATION_REPAIR", ((1, 2, *steps["STATION"]),)),
+            ((-9, -24, 18), "VIPER_REPAIR", ((0, 1, *steps["COBRA"]),)),
         ):
             rows = matrix(*initial)
             for frame in range(1, 301):
@@ -174,15 +176,15 @@ class Math3DTest(unittest.TestCase):
 
     def test_rotating_vertices_at_spawn(self):
         models = (SRC / "models.asm").read_text()
-        centers = read_records(models, "world_centers", "FCB")
         camera = matrix(0, 0, 0)
         table = reciprocal_table()
 
-        for name, mesh, center, angles, axes, rates in (
-            ("Cobra", "cobra_mesh", centers[0], (-18, 24, -10), (0, 2), "COBRA"),
-            ("Coriolis", "station_mesh", centers[1], (29, -32, 13), (1, 2), "STATION"),
-        ):
-            records = read_records(models, mesh, "FCB")
+        for (mesh, center, angles, *_), (name, axes, rates) in zip(ARENA, (
+            ("Cobra", (0, 2), "COBRA"),
+            ("Coriolis", (1, 2), "STATION"),
+            ("Viper", (0, 1), "COBRA"),
+        )):
+            records = read_records(models, mesh + "_mesh", "FCB")
             vertices = records[1:1 + records[0][0]]
             rows = matrix(*angles)
             exact_rows = rotation_matrix(*angles)
@@ -198,7 +200,7 @@ class Math3DTest(unittest.TestCase):
             # Hold the camera at spawn to isolate the models' own rotations.
             for frame in range(1, 181):
                 rotate_rows(rows, *axes, cosine, sine)
-                if frame & CONSTANTS["REPAIR_MASK"] == CONSTANTS[f"{rates}_REPAIR"]:
+                if frame & CONSTANTS["REPAIR_MASK"] == CONSTANTS[f"{mesh.upper()}_REPAIR"]:
                     rows = repair_basis(rows)
                 a, b = (exact_rows[i] for i in axes)
                 exact_rows[axes[0]] = [
@@ -238,6 +240,35 @@ class Math3DTest(unittest.TestCase):
                 f"{worst_rounded} px vs rounded reference, "
                 f"{worst_step:.4f} px max frame-to-frame change in subpixel error"
             )
+
+    def test_viper_convex_mesh_and_edge_offsets(self):
+        source = (SRC / "models.asm").read_text().split("viper_mesh:\n")[1]
+        records = [tuple(map(int, line.split()[1].split(",")))
+                   for line in source.splitlines() if line.strip()]
+        vertex_count, face_count, edge_count = records[0]
+        vertices = records[1:1 + vertex_count]
+        first_edge = 1 + vertex_count + 2 * face_count
+        planes = list(zip(records[1 + vertex_count:first_edge:2],
+                          records[2 + vertex_count:first_edge:2]))
+        edges = records[first_edge:]
+        self.assertEqual(vertices, VIPER_VERTICES)
+        self.assertEqual(VERT_SIZE, CONSTANTS["VERT_SIZE"])
+        self.assertIn(vertex_count, range(6, 9))
+        self.assertEqual(vertex_count - edge_count + face_count, 2)
+        self.assertEqual(len(edges), edge_count)
+        for normal, (distance,) in planes:
+            offsets = [dot(normal, point) - distance for point in vertices]
+            self.assertLess(min(offsets), 0)
+            self.assertEqual(max(offsets), 0)
+            self.assertGreaterEqual(offsets.count(0), 3)
+        for start, end, face_a, face_b in edges:
+            self.assertEqual((start % VERT_SIZE, end % VERT_SIZE), (0, 0))
+            a, b = vertices[start // VERT_SIZE], vertices[end // VERT_SIZE]
+            for face in (face_a, face_b):
+                normal, (distance,) = planes[face]
+                self.assertEqual(dot(normal, a), distance)
+                self.assertEqual(dot(normal, b), distance)
+        print(f"Viper hull: {vertex_count} vertices, {edge_count} edges, {face_count} faces")
 
 
 if __name__ == "__main__":

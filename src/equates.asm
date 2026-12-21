@@ -33,9 +33,27 @@ CX              EQU 128
 CY              EQU 72
 NEAR_Z          EQU 12
 N_STARS         EQU 20
-N_OBJECTS       EQU 2
+N_OBJECTS       EQU 3
 MAT_SIZE        EQU 18          ; nine signed Q1.14 words
-OBJ_SIZE        EQU 2+MAT_SIZE   ; mesh pointer and model matrix
+OBJ_MATRIX      EQU 2
+OBJ_POS         EQU OBJ_MATRIX+MAT_SIZE
+OBJ_VEL         EQU OBJ_POS+6
+OBJ_FLAGS       EQU OBJ_VEL+6
+OBJ_HP          EQU OBJ_FLAGS+1
+OBJ_AI          EQU OBJ_HP+1   ; shot cooldown
+OBJ_RESPAWN     EQU OBJ_AI+1
+OBJ_SWEEP       EQU OBJ_RESPAWN+1
+OBJ_SIZE        EQU OBJ_SWEEP+1
+STATION         EQU 1
+HOSTILE         EQU 2
+EXPLODING       EQU 4
+RESPAWNING      EQU 8
+PEELING         EQU 16
+VERT_SIZE       EQU 11
+VERT_STATUS     EQU 4
+VERT_CAM        EQU 5
+SHIELD_MAX      EQU 32
+EXPL_FRAMES     EQU 18
 Q14_ONE         EQU 16384
 CAMERA_COS      EQU 16352       ; round(sqrt(1-(8/128)^2) * Q14_ONE)
 CAMERA_SIN      EQU 1024        ; (8/128) * Q14_ONE
@@ -48,6 +66,7 @@ REPAIR_MASK     EQU 7
 CAMERA_REPAIR   EQU 2
 COBRA_REPAIR    EQU 0
 STATION_REPAIR  EQU 4
+VIPER_REPAIR    EQU 6
 
 PITCH_UP        EQU 1
 PITCH_DOWN      EQU 2
@@ -141,7 +160,26 @@ camera_dirty    EQU star_correction+6  ; bit 7: Q7 stale, bit 0: Q14 needs repai
 mul_scratch     EQU camera_dirty+1     ; signed high byte, low partial carry
 project_recip   EQU mul_scratch+2
 word_input      EQU project_recip+2
-dp_end          EQU word_input+2
+kills           EQU word_input+2       ; 16-bit tally, preserved through breach
+shield_fwd      EQU kills+2
+shield_aft      EQU shield_fwd+1
+hit_flash       EQU shield_aft+1
+enemy_flash     EQU hit_flash+1
+enemy_side      EQU enemy_flash+1      ; 0 forward, $FF aft
+hull_breach     EQU enemy_side+1
+lock_ptr        EQU hull_breach+1
+lock_depth      EQU lock_ptr+2
+scanner_contacts EQU lock_depth+2
+near_fraction   EQU scanner_contacts+1
+near_clip_count EQU near_fraction+1   ; intersections emitted this frame
+ai_delta        EQU near_clip_count+1 ; three wrapping Q8.8 deltas
+spark_age       EQU ai_delta+6
+spark_ptr       EQU spark_age+1
+spark_origin    EQU spark_ptr+2       ; Q5 camera-space explosion origin
+spark_direction EQU spark_origin+6
+spark_head      EQU spark_direction+6
+spark_tail      EQU spark_head+VERT_SIZE
+dp_end          EQU spark_tail+VERT_SIZE
 
 ext_start       EQU $0300
 camera_matrix   EQU ext_start
@@ -150,9 +188,9 @@ combined_matrix EQU camera_matrix_q7+9
 transpose       EQU combined_matrix+MAT_SIZE     ; Q1.7 movement transpose
 objects         EQU transpose+9
 object_centers  EQU objects+N_OBJECTS*OBJ_SIZE  ; camera space, xyz Q4 words
-object_order    EQU object_centers+6*N_OBJECTS   ; two object record offsets
+object_order    EQU object_centers+6*N_OBJECTS   ; three object indices
 object_relative EQU object_order+N_OBJECTS      ; xyz Q4, before camera rotation
-screen_vertices EQU object_relative+6*N_OBJECTS ; 16 records: x,y,status
-face_flags      EQU screen_vertices+16*5        ; up to 16 faces
+screen_vertices EQU object_relative+6*N_OBJECTS ; screen xy, status, camera xyz
+face_flags      EQU screen_vertices+16*VERT_SIZE ; up to 16 faces
 transpose_q14   EQU face_flags+16
 ext_end         EQU transpose_q14+MAT_SIZE

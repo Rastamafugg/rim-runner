@@ -13,7 +13,7 @@ cockpit_copy:
         RTS
 
 cockpit_render:
-        BSR     cockpit_restore
+        LBSR    cockpit_restore
         LDA     #44
         STA     <draw_x1
         LDA     <throttle
@@ -54,11 +54,40 @@ cockpit_render:
         JSR     draw_hline
 
 cockpit_radar:
+        LDA     <shield_fwd
+        LDB     #169
+        BSR     shield_bar
+        LDA     <shield_aft
+        LDB     #179
+        BSR     shield_bar
+        CLR     <scanner_contacts
         LDY     #object_centers
-        BSR     scanner_contact
-        LDY     #object_centers+6
-        BSR     scanner_contact
+        LDU     #objects
+scanner_loop:
+        LDA     OBJ_FLAGS,U
+        BITA    #EXPLODING+RESPAWNING
+        BNE     scanner_next
+        INC     <scanner_contacts
+        PSHS    U,Y
+        LBSR    scanner_contact
+        PULS    U,Y
+scanner_next:
+        LEAY    6,Y
+        LEAU    OBJ_SIZE,U
+        CMPU    #objects+N_OBJECTS*OBJ_SIZE
+        BLO     scanner_loop
         JMP     cockpit_reticle
+
+shield_bar:
+        TSTA
+        BEQ     shield_bar_done
+        ADDA    #211
+        STA     <draw_x2
+        LDA     #212
+        STD     <draw_x1
+        JMP     draw_hline
+shield_bar_done:
+        RTS
 
 ; Restore only bytes touched by dynamic instruments. The static image in
 ; both pages remains intact, including the scanner grid under the contacts.
@@ -78,6 +107,14 @@ cockpit_restore:
         STD     28,X
         LDA     30,U
         STA     30,X
+
+        LDX     <back_buf
+        LEAX    169*32+26,X
+        LDU     #cockpit_bitmap+(169-VIEW_H)*32+26
+        BSR     restore_bar
+        LEAX    10*32,X
+        LEAU    10*32,U
+        BSR     restore_bar
 
         LDX     <back_buf
         LEAX    171*32+5,X
@@ -110,6 +147,15 @@ restore_scanner:
         BLO     restore_scanner
         RTS
 
+restore_bar:
+        LDD     ,U
+        STD     ,X
+        LDD     2,U
+        STD     2,X
+        LDA     4,U
+        STA     4,X
+        RTS
+
 gauge_offset:
         ASRA
         ASRA
@@ -123,19 +169,28 @@ gauge_offset:
 ; extends the stalk above or below the base contact.
 scanner_contact:
         LDD     4,Y
-        CMPD    #-112*16
-        BLT     scanner_done
-        CMPD    #112*16
-        BGT     scanner_done
         TFR     A,B             ; Q4 depth divided by 16 world units
+        CMPB    #-7
+        BGE     scanner_depth_upper
+        LDB     #-7
+scanner_depth_upper:
+        CMPB    #7
+        BLE     scanner_depth_set
+        LDB     #7
+scanner_depth_set:
         NEGB
         ADDB    #169
         STB     <draw_y1
         LDD     ,Y
-        CMPD    #-112*16
-        BLT     scanner_done
-        CMPD    #112*16
-        BGT     scanner_done
+        ; Clamp before scaling to keep distant contacts inside the ellipse.
+        CMPD    #-120*16
+        BGE     scanner_x_upper
+        LDD     #-120*16
+scanner_x_upper:
+        CMPD    #120*16
+        BLE     scanner_x_scale
+        LDD     #120*16
+scanner_x_scale:
         ASLB
         ROLA
         ASLB
@@ -174,9 +229,6 @@ scanner_head:
         SUBA    #2
         STA     <draw_x1
         JMP     draw_hline
-scanner_done:
-        RTS
-
 cockpit_reticle:
         LDX     #reticle_segments
 reticle_segment:

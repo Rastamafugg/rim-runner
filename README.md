@@ -2,11 +2,13 @@
 
 A real-time, 6-DOF *Elite*-style wireframe 3D space engine and prototype cockpit cartridge for the stock TRS-80 Color Computer 1 & 2 (MC6809E, MC6847 VDG, MC6883 SAM, 16 KB RAM minimum, 16 KB ROM at `$C000–$FEFF`).
 
-## Phase 1 Features
-- **Video & Timing**: PMODE 4 (`256×192`, 1bpp) double-buffered at `$1000–$27FF` and `$2800–$3FFF`, tear-free SAM page flip in 60 Hz VSYNC IRQ (`$010C`), SAM address-dependent double speed (`1.79 MHz` ROM / `0.895 MHz` RAM).
-- **3D Wireframe Pipeline**: 16-bit Q1.14 orthonormal camera and object orientation matrices with true `(cos, sin)` steps, Q5 camera-space mesh vertices, interpolated 16-bit Q12 `1/z` reciprocal projection (zero software division, `< 0.06 px` pre-rounding error), convex backface culling, far-to-near object sorting, and 2D Cohen–Sutherland viewport clipping.
-- **Scene & Cockpit**: 20-star 3D starfield, rotating Cobra-style wedge and Coriolis-style octagonal station, 3D radar scanner ellipse with altitude stalks, velocity/pitch-roll/laser/shield gauges, direct PIA0 keyboard matrix scanner, and 6-bit DAC laser SFX (`PIA1_A $FF20`).
-- **Performance**: ~11.5 FPS steady-state on stock `coco2b` (`-ramsize 16K`).
+## Phase 2 Features
+
+- A double-buffered 256×192 PMODE 4 cockpit with six-axis flight and a 3D scanner.
+- A neutral Coriolis station and hostile Cobra and Viper fighters with fixed-point pursuit, peel-away passes, and automatic respawn.
+- Pulse-laser targeting, hit feedback, 3D explosion streaks, forward and aft shield damage and recharge, and six-bit DAC sound.
+- Convex wireframe culling and far-to-near sorting, with 3D near-plane clipping before 2D viewport clipping.
+- 9.00 FPS over 120 jiffies in MAME `coco2b -ramsize 16K`.
 
 ## Build
 Requires WSL with `lwasm` (lwtools 4.24):

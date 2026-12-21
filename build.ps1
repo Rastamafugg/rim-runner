@@ -51,6 +51,17 @@ $fbSize = Get-SymbolValue 'FB_SIZE'
 $jiffy = Get-SymbolValue 'jiffy_tick'
 $frames = Get-SymbolValue 'frame_count'
 $viewSize = Get-SymbolValue 'VIEW_SIZE'
+$objectCount = Get-SymbolValue 'N_OBJECTS'
+$objectSize = Get-SymbolValue 'OBJ_SIZE'
+$objectBase = Get-SymbolValue 'objects'
+$objectEnd = Get-SymbolValue 'object_centers'
+$initialSize = (Get-SymbolValue 'initial_objects_end') - (Get-SymbolValue 'initial_objects')
+$kills = Get-SymbolValue 'kills'
+$shieldFwd = Get-SymbolValue 'shield_fwd'
+$shieldAft = Get-SymbolValue 'shield_aft'
+$vertexSize = Get-SymbolValue 'VERT_SIZE'
+$vertexBase = Get-SymbolValue 'screen_vertices'
+$faceBase = Get-SymbolValue 'face_flags'
 $hudSize = (Get-SymbolValue 'cockpit_bitmap_end') - (Get-SymbolValue 'cockpit_bitmap')
 $rawPath = Join-Path $buildDir 'rimrunner.raw'
 $raw = [IO.File]::ReadAllBytes($rawPath)
@@ -64,6 +75,16 @@ if ($dpStart -ne 0x0200 -or $dpEnd -le $dpStart -or $dpEnd -gt 0x0300 -or
 }
 if ($extendedStart -ne 0x0300 -or $extendedEnd -le $extendedStart -or $extendedEnd -ge 0x1000) {
     throw 'Extended RAM exceeds the space before FB0.'
+}
+if ($objectCount -ne 3 -or $initialSize -ne $objectCount * $objectSize -or
+    $objectBase -lt $extendedStart -or $objectEnd - $objectBase -ne $initialSize -or
+    $objectEnd -gt $vertexBase -or $vertexBase + 16 * $vertexSize -ne $faceBase -or
+    $faceBase + 16 -gt $extendedEnd) {
+    throw 'Arena records or renderer scratch do not match the extended RAM layout.'
+}
+if ($kills -lt $dpStart -or $kills + 2 -ne $shieldFwd -or
+    $shieldFwd + 1 -ne $shieldAft -or $shieldAft -ge $dpEnd) {
+    throw 'Kills and shields must fit in direct-page RAM.'
 }
 if ($fb0 -ne 0x1000 -or $fb1 -ne 0x2800 -or $fb0 + $fbSize -ne $fb1 -or
     $fb1 + $fbSize -ne 0x4000 -or $hudSize + $viewSize -ne $fbSize) {
@@ -83,3 +104,4 @@ Remove-Item -LiteralPath $rawPath
 Write-Output ('lwasm 4.24 assembled {0} bytes with zero warnings. Both cartridge images are {1} bytes.' -f $raw.Length, $rom.Length)
 Write-Output ('Entry ${0:X4}, ROM end ${1:X4}, DP end ${2:X4}, extended RAM end ${3:X4} (ends exclusive).' -f $entry, $romEnd, $dpEnd, $extendedEnd)
 Write-Output ('Jiffy tick ${0:X4}, presented frames ${1:X4}, FB0 ${2:X4}, FB1 ${3:X4}.' -f $jiffy, $frames, $fb0, $fb1)
+Write-Output ('Objects ${0:X4}, kills ${1:X4}, FWD shield ${2:X4}, AFT shield ${3:X4}.' -f $objectBase, $kills, $shieldFwd, $shieldAft)

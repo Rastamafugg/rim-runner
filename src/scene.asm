@@ -9,10 +9,20 @@ scene_init_matrix:
         LDX     #initial_objects
         LDU     #objects
 scene_init_objects:
-        LDD     ,X++
-        STD     ,U++
+        LDA     ,X+
+        STA     ,U+
         CMPU    #objects+N_OBJECTS*OBJ_SIZE
         BLO     scene_init_objects
+        LDD     #0
+        STD     <ship_pos
+        STD     <ship_pos+2
+        STD     <ship_pos+4
+        CLR     <hit_flash
+        CLR     <enemy_flash
+        CLR     <laser_timer
+        LDA     #SHIELD_MAX
+        STA     <shield_fwd
+        STA     <shield_aft
         LDA     #$80            ; build the Q7 movement and star rows
         STA     <camera_dirty
         LDA     #ENERGY_MAX
@@ -24,6 +34,14 @@ scene_init_objects:
 ; Three rotations plus three independent local translations. Elapsed
 ; simulation time is one fixed step per published frame.
 scene_update:
+        TST     <hull_breach
+        BEQ     scene_fly
+        DEC     <hull_breach
+        BEQ     scene_restart
+        RTS
+scene_restart:
+        JSR     scene_init
+scene_fly:
         INC     <flight_step
         LDD     #CAMERA_COS
         STD     <rot_cos
@@ -156,33 +174,11 @@ move_axis:
         CMPU    #ship_pos+6
         BLO     move_axis
 
-        ; Animate the two rigid bodies about different local axes.
-        LDD     #COBRA_COS
-        STD     <rot_cos
-        LDD     #COBRA_SIN
-        STD     <rot_sin
-        LDX     #objects+2
-        LDY     #objects+14
-        JSR     rotate_rows
-        LDD     #STATION_COS
-        STD     <rot_cos
-        LDD     #STATION_SIN
-        STD     <rot_sin
-        LDX     #objects+OBJ_SIZE+8
-        LDY     #objects+OBJ_SIZE+14
-        JSR     rotate_rows
-        LDA     <flight_step
-        ANDA    #REPAIR_MASK
-        CMPA    #COBRA_REPAIR
-        BNE     update_station_repair
-        LDX     #objects+2
-        JSR     repair_basis
-        BRA     laser_update
-update_station_repair:
-        CMPA    #STATION_REPAIR
-        BNE     laser_update
-        LDX     #objects+OBJ_SIZE+2
-        JSR     repair_basis
+        JSR     update_arena
+        JSR     update_centers
+        JSR     update_combat
+        TST     <hull_breach
+        BNE     laser_update_done
 
 laser_update:
         TST     <laser_timer
@@ -200,7 +196,7 @@ laser_ready:
         STA     <laser_energy
         LDA     #5
         STA     <laser_timer
-        JMP     laser_sound
+        JMP     laser_fire
 laser_recharge:
         LDA     <flight_step
         BITA    #3
@@ -218,10 +214,9 @@ rotate_camera:
         JMP     rotate_rows
 
 relative_axis MACRO
-        LDA     \1,X
-        CLRB
+        LDD     \1,X
         SUBD    <ship_pos+\2
-        ADDD    #15             ; subtract the Q8.8 position truncated to Q4
+        ADDD    #15             ; round up to Q4 and keep the sector wrap
         BSR     shift_q4
         STD     \2,Y
         ENDM
@@ -229,8 +224,8 @@ relative_axis MACRO
 ; Convert a world position at X to signed Q4 at Y, wrapping each axis.
 relative_vector:
         relative_axis 0,0
-        relative_axis 1,2
-        relative_axis 2,4
+        relative_axis 2,2
+        relative_axis 4,4
         RTS
 
 shift_q4:
@@ -332,16 +327,14 @@ project_star_component:
         RORB
         RTS
 
-; Calculate camera centers once for depth sorting and the scanner.
-scene_render:
-        CLR     <target_lock
-        JSR     render_stars
-        LDX     #world_centers
+; Cache world-relative and camera-relative positions for this frame.
+update_centers:
+        LDX     #objects+OBJ_POS
         LDU     #object_centers
         LDY     #object_relative
 center_loop:
         JSR     relative_vector
-        LEAX    3,X
+        LEAX    OBJ_SIZE,X
         PSHS    X
         LDX     #camera_matrix
         JSR     transform_q4_words
@@ -350,19 +343,32 @@ center_loop:
         LEAU    6,U
         CMPU    #object_centers+N_OBJECTS*6
         BLO     center_loop
-        LDA     #0
-        LDB     #1
-        LDX     object_centers+4
-        CMPX    object_centers+10
-        BGE     object_draw_order
-        EXG     A,B
-object_draw_order:
-        STD     object_order
-        LDA     object_order
-        BSR     render_object
-        LDA     object_order+1
-        BSR     render_object
+        RTS
 
+; Three compare-and-swaps produce a stable far-to-near order.
+scene_render:
+        CLR     <near_clip_count
+        JSR     render_stars
+        LDD     #1
+        STD     object_order
+        LDA     #2
+        STA     object_order+2
+        LDX     #object_order
+        BSR     sort_pair
+        LEAX    1,X
+        BSR     sort_pair
+        LEAX    -1,X
+        BSR     sort_pair
+        LDX     #object_order
+object_draw_loop:
+        LDA     ,X+
+        PSHS    X
+        BSR     render_object
+        PULS    X
+        CMPX    #object_order+N_OBJECTS
+        BLO     object_draw_loop
+
+        JSR     render_combat_flash
         LDA     <laser_timer
         CMPA    #4
         BLO     scene_done
@@ -379,14 +385,39 @@ object_draw_order:
 scene_done:
         RTS
 
-; Promote a Q4 camera vector at U to the projector's Q5 input.
-promote_project_vec:
-        ASL     1,U
-        ROL     ,U
-        ASL     3,U
-        ROL     2,U
-        ASL     5,U
-        ROL     4,U
+sort_pair:
+        LDY     #object_centers+4
+        LDA     ,X
+        LDB     #6
+        MUL
+        LDD     B,Y
+        PSHS    D
+        LDA     1,X
+        LDB     #6
+        MUL
+        LDD     B,Y
+        CMPD    ,S++
+        BLE     sort_pair_done
+        LDD     ,X
+        EXG     A,B
+        STD     ,X
+sort_pair_done:
+        RTS
+
+; Copy a Q4 camera vector to the projector's Q5 input.
+load_project_center:
+        LDD     ,X
+        ASLB
+        ROLA
+        STD     <project_vec
+        LDD     2,X
+        ASLB
+        ROLA
+        STD     <project_vec+2
+        LDD     4,X
+        ASLB
+        ROLA
+        STD     <project_vec+4
         RTS
 
 render_object:
@@ -396,6 +427,9 @@ render_object:
         LDX     #objects
         ABX
         STX     <object_ptr
+        LDA     OBJ_FLAGS,X
+        BITA    #RESPAWNING
+        LBNE    render_object_done
         LDD     ,X
         STD     <mesh_ptr
         LDA     <object_index
@@ -404,32 +438,15 @@ render_object:
         LDX     #object_centers
         ABX
         STX     <center_ptr
+        LDY     <object_ptr
+        LDA     OBJ_FLAGS,Y
+        BITA    #EXPLODING
+        LBNE    render_explosion
         ; Mesh radii are below 36 units. Skip wholly behind the near plane.
         LDD     4,X
         CMPD    #(NEAR_Z-36)*16
         LBLT    render_object_done
 
-        LDD     ,X
-        STD     <project_vec
-        LDD     2,X
-        STD     <project_vec+2
-        LDD     4,X
-        STD     <project_vec+4
-        LDU     #project_vec
-        BSR     promote_project_vec
-        JSR     project_point
-        BCS     object_prepare
-        LDD     <project_xy
-        SUBD    #CX-9
-        CMPD    #18
-        BHI     object_prepare
-        LDD     <project_xy+2
-        SUBD    #CY-9
-        CMPD    #18
-        BHI     object_prepare
-        INC     <target_lock
-
-object_prepare:
         LDX     <object_ptr
         LEAX    2,X
         LDY     #transpose_q14
@@ -504,30 +521,10 @@ render_vertex:
         ROLA
         ADDD    <project_vec+4
         STD     <project_vec+4
-        JSR     project_point
-        LDX     <vertex_dst
-        BCS     vertex_invalid
-        LDD     <project_xy
-        STD     ,X
-        LDD     <project_xy+2
-        STD     2,X
-        CMPD    #VIEW_H-1
-        BHI     vertex_clipped
-        LDD     ,X
-        CMPD    #255
-        BHI     vertex_clipped
-        LDA     #1
-        BRA     vertex_store
-vertex_clipped:
-        LDA     #2              ; valid depth, viewport clipping required
-vertex_store:
-        STA     4,X
-        BRA     vertex_next
-vertex_invalid:
-        CLR     4,X
-vertex_next:
-        LEAX    5,X
-        STX     <vertex_dst
+        LDU     <vertex_dst
+        JSR     store_vertex
+        LEAU    VERT_SIZE,U
+        STU     <vertex_dst
         DEC     <vertex_count
         BNE     render_vertex
 
@@ -605,39 +602,24 @@ render_edge:
         LDB     3,X
         ORA     B,U
         BEQ     edge_next
+        ; Mesh indices are byte offsets. ABX zero-extends B, unlike B,X.
         LDU     #screen_vertices
         LDB     ,X
-        LEAY    B,U
+        PSHS    X
+        TFR     U,X
+        ABX
+        TFR     X,Y
+        LDX     ,S++
         LDB     1,X
-        LEAU    B,U
-        LDA     4,Y
-        BEQ     edge_next
-        TST     4,U
-        BEQ     edge_next
-        ORA     4,U
-        CMPA    #1              ; both endpoints in the viewport
-        BNE     edge_clip
-        LDA     1,Y
-        LDB     3,Y
-        STD     <draw_x1
-        LDA     1,U
-        LDB     3,U
-        STD     <draw_x2
-        JSR     draw_line
-        BRA     edge_next
-edge_clip:
-        LDD     ,Y
-        STD     <clip_p0
-        LDD     2,Y
-        STD     <clip_p0+2
-        LDD     ,U
-        STD     <clip_p1
-        LDD     2,U
-        STD     <clip_p1+2
-        JSR     clip_draw_line
+        TFR     U,X
+        ABX
+        TFR     X,U
+        JSR     draw_projected_edge
 edge_next:
         DEC     <edge_count
         BNE     render_edge
 render_object_done:
         RTS
+
+        INCLUDE "combat.asm"
 

@@ -500,3 +500,129 @@ project_component_done:
         ASRA
         RORB
         RTS
+
+; Save the original camera endpoint even if it cannot be projected.
+; U points to the vertex record and survives. Status 0 is behind the plane,
+; 1 is in the viewport, 2 needs screen clipping.
+store_vertex:
+        LDD     <project_vec
+        STD     VERT_CAM,U
+        LDD     <project_vec+2
+        STD     VERT_CAM+2,U
+        LDD     <project_vec+4
+        STD     VERT_CAM+4,U
+        CMPD    #NEAR_Z*32
+        BLT     store_vertex_hidden
+        JSR     project_point
+        BCS     store_vertex_hidden
+        LDD     <project_xy
+        STD     ,U
+        LDD     <project_xy+2
+        STD     2,U
+        CMPD    #VIEW_H-1
+        BHI     store_vertex_offscreen
+        LDD     ,U
+        CMPD    #255
+        BHI     store_vertex_offscreen
+        LDA     #1
+        BRA     store_vertex_status
+store_vertex_offscreen:
+        LDA     #2
+store_vertex_status:
+        STA     VERT_STATUS,U
+        RTS
+store_vertex_hidden:
+        CLR     VERT_STATUS,U
+        RTS
+
+; Draw an edge between records Y and U. Camera-space intersection precedes
+; the signed screen-space clipper. Keep shared vertices intact.
+draw_projected_edge:
+        LDA     VERT_STATUS,Y
+        BNE     edge_test_other
+        TST     VERT_STATUS,U
+        LBEQ    projected_edge_done
+        BRA     edge_crossing
+edge_test_other:
+        TST     VERT_STATUS,U
+        BEQ     edge_reverse
+        ORA     VERT_STATUS,U
+        CMPA    #1
+        BNE     edge_screen_clip
+        LDA     1,Y
+        LDB     3,Y
+        STD     <draw_x1
+        LDA     1,U
+        LDB     3,U
+        STD     <draw_x2
+        JMP     draw_line
+edge_screen_clip:
+        LDD     ,Y
+        STD     <clip_p0
+        LDD     2,Y
+        STD     <clip_p0+2
+edge_clip_front:
+        LDD     ,U
+        STD     <clip_p1
+        LDD     2,U
+        STD     <clip_p1+2
+        JMP     clip_draw_line
+edge_reverse:
+        EXG     Y,U
+edge_crossing:
+        ; A projector rejection at the far table boundary is not a
+        ; near-plane crossing.
+        LDD     VERT_CAM+4,Y
+        CMPD    #NEAR_Z*32
+        BGE     projected_edge_done
+        LDD     VERT_CAM+4,U
+        CMPD    #NEAR_Z*32
+        BEQ     edge_same_point
+        SUBD    VERT_CAM+4,Y
+        STD     <clip_span
+        LDD     #NEAR_Z*32
+        SUBD    VERT_CAM+4,Y
+        CLR     <near_fraction
+        LDX     #8
+near_divide:
+        ASLB
+        ROLA
+        CMPD    <clip_span
+        BLO     near_clear_bit
+        SUBD    <clip_span
+        ORCC    #1
+        BRA     near_next_bit
+near_clear_bit:
+        ANDCC   #$FE
+near_next_bit:
+        ROL     <near_fraction
+        LEAX    -1,X
+        BNE     near_divide
+        LDA     <near_fraction
+        STA     <mul_hi
+        LDD     VERT_CAM,U
+        SUBD    VERT_CAM,Y
+        JSR     mul_word_u8
+        ADDD    VERT_CAM,Y
+        STD     <project_vec
+        LDA     <near_fraction
+        STA     <mul_hi
+        LDD     VERT_CAM+2,U
+        SUBD    VERT_CAM+2,Y
+        JSR     mul_word_u8
+        ADDD    VERT_CAM+2,Y
+        STD     <project_vec+2
+        LDD     #NEAR_Z*32
+        STD     <project_vec+4
+        JSR     project_point
+        INC     <near_clip_count
+        LDD     <project_xy
+        STD     <clip_p0
+        LDD     <project_xy+2
+        STD     <clip_p0+2
+        BRA     edge_clip_front
+edge_same_point:
+        TFR     U,Y
+        BRA     edge_screen_clip
+projected_edge_done:
+        RTS

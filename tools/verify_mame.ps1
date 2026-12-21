@@ -32,28 +32,6 @@ if (-not (Test-Path -LiteralPath $cartridgePath -PathType Leaf)) {
     throw "Build cartridge not found: $cartridgePath"
 }
 
-$symbols = Get-Content -LiteralPath $symbolPath -Raw
-foreach ($expected in @{
-    jiffy_tick = '0200'
-    frame_count = '0202'
-    keys = '0209'
-    throttle = '020B'
-    flight_step = '020C'
-    laser_energy = '020D'
-    laser_timer = '020E'
-    camera_matrix = '0300'
-    objects = '0336'
-    ship_pos = '0267'
-    MAT_SIZE = '0012'
-    OBJ_SIZE = '0014'
-    swap_req = '0208'
-}.GetEnumerator()) {
-    $pattern = '(?m)^' + [regex]::Escape($expected.Key) + '\s+EQU\s+\$' + $expected.Value + '\r?$'
-    if ($symbols -notmatch $pattern) {
-        throw "Expected symbol $($expected.Key) at `$$($expected.Value) was not found in $symbolPath."
-    }
-}
-
 $inputSource = Get-Content -LiteralPath (Join-Path $projectRoot 'src\input.asm') -Raw
 $bindingChecks = @(
     @{ Name = 'W pitch / Up'; Pattern = '(?m)^\s*FCB\s+\$7F,\$04,PITCH_UP,\$F7,\$08,PITCH_UP\s*;\s*W,\s*Up' }
@@ -67,7 +45,7 @@ foreach ($binding in $bindingChecks) {
     }
 }
 
-$screenshotNames = @('verify_boot.png', 'verify_flight.png', 'verify_laser.png', 'verify_orbit.png')
+$screenshotNames = @('verify_boot.png', 'verify_flight.png', 'verify_laser.png', 'verify_combat.png', 'verify_shields.png')
 $screenshotPaths = @($screenshotNames | ForEach-Object { Join-Path $buildDir $_ })
 foreach ($screenshotPath in $screenshotPaths) {
     $resolvedScreenshot = [IO.Path]::GetFullPath($screenshotPath)
@@ -85,7 +63,7 @@ $mameArguments = @(
     '-video', 'none'
     '-sound', 'none'
     '-nothrottle'
-    '-seconds_to_run', '12'
+    '-seconds_to_run', '35'
     '-autoboot_delay', '0'
     '-autoboot_script', $luaPath
     '-snapshot_directory', $buildDir
@@ -94,12 +72,15 @@ $mameArguments = @(
 )
 
 $previousPreference = $ErrorActionPreference
+$previousSymbolPath = $env:RIMRUNNER_VERIFY_SYMBOLS
 try {
+    $env:RIMRUNNER_VERIFY_SYMBOLS = $symbolPath
     $ErrorActionPreference = 'Continue'
     $mameOutput = & $MamePath @mameArguments 2>&1
     $mameExitCode = $LASTEXITCODE
 } finally {
     $ErrorActionPreference = $previousPreference
+    $env:RIMRUNNER_VERIFY_SYMBOLS = $previousSymbolPath
 }
 $mameOutput | ForEach-Object { Write-Output $_ }
 if ($mameExitCode -ne 0) {
