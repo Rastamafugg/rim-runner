@@ -18,6 +18,15 @@ CONSTANTS = {
 }
 
 
+SHEARS = {
+    name: (int(shift), int(correction), int(bias))
+    for name, shift, correction, bias in re.findall(
+        r"(?m)^\s+fighter_rotate (\w+),(\d+),(\d+),(\d+)$",
+        (SRC / "combat.asm").read_text(),
+    )
+}
+
+
 def round_q14(numerator):
     return (numerator + (Q14_ONE >> 1)) >> 14
 
@@ -26,6 +35,20 @@ def rotate_rows(rows, first, second, cosine, sine):
     a, b = rows[first], rows[second]
     rows[first] = [round_q14(x * cosine - y * sine) for x, y in zip(a, b)]
     rows[second] = [round_q14(x * sine + y * cosine) for x, y in zip(a, b)]
+
+
+def rotate_shear(rows, first, second, name, sign):
+    shift, correction, bias = SHEARS[name]
+    a, b = rows[first], rows[second]
+    for i, (x, y) in enumerate(zip(a, b)):
+        x -= sign * ((y + bias) >> shift)
+        middle = (x + bias // 2) >> (shift - 1)
+        if correction:
+            correction_shift = 8 + correction
+            middle -= (x + (1 << (correction_shift - 1))) >> correction_shift
+        y += sign * middle
+        a[i] = x - sign * ((y + bias) >> shift)
+        b[i] = y
 
 
 def normalize(row):
@@ -86,12 +109,9 @@ def read_records(source, label, directive):
 class Math3DTest(unittest.TestCase):
     def test_orientation_preserves_basis_and_mesh_lengths(self):
         self.assertEqual(CONSTANTS["Q14_ONE"], Q14_ONE)
-        steps = {}
-        for name, sine_step in (("CAMERA", 8), ("COBRA", 5), ("STATION", -4)):
-            cosine, sine = CONSTANTS[f"{name}_COS"], CONSTANTS[f"{name}_SIN"]
-            self.assertEqual(sine, sine_step * Q14_ONE // 128)
-            self.assertEqual(cosine, round(sqrt(Q14_ONE**2 - sine**2)))
-            steps[name] = (cosine, sine)
+        camera_cos, camera_sin = CONSTANTS["CAMERA_COS"], CONSTANTS["CAMERA_SIN"]
+        self.assertEqual(camera_sin, Q14_ONE // 16)
+        self.assertEqual(camera_cos, round(sqrt(Q14_ONE**2 - camera_sin**2)))
 
         meshes = (
             list(product((-16, 16), repeat=3)),
@@ -110,19 +130,26 @@ class Math3DTest(unittest.TestCase):
                 segments.append((direction, dot(direction, direction)))
 
         worst_basis = worst_edge = 0.0
-        camera_cos, camera_sin = steps["CAMERA"]
-        for initial, repair_slot, rotations in (
-            ((0, 0, 0), "CAMERA_REPAIR", ((1, 2, camera_cos, camera_sin),
-                         (0, 1, camera_cos, -camera_sin),
-                         (0, 2, camera_cos, camera_sin))),
-            ((-18, 24, -10), "COBRA_REPAIR", ((0, 2, *steps["COBRA"]),)),
-            ((29, -32, 13), "STATION_REPAIR", ((1, 2, *steps["STATION"]),)),
-            ((-9, -24, 18), "VIPER_REPAIR", ((0, 1, *steps["COBRA"]),)),
+        for initial, repair_slot, rotate, rotations in (
+            ((0, 0, 0), "CAMERA_REPAIR", rotate_rows, (
+                (1, 2, camera_cos, camera_sin),
+                (0, 1, camera_cos, -camera_sin),
+                (0, 2, camera_cos, camera_sin),
+            )),
+            ((-18, 24, -10), "COBRA_REPAIR", rotate_shear, (
+                (0, 2, "fighter_turn", 1), (0, 1, "fighter_bank", -1),
+            )),
+            ((29, -32, 13), "STATION_REPAIR", rotate_shear, (
+                (0, 1, "fighter_trim", -1),
+            )),
+            ((-9, -24, 18), "VIPER_REPAIR", rotate_shear, (
+                (1, 2, "fighter_trim", 1), (0, 1, "fighter_bank", 1),
+            )),
         ):
             rows = matrix(*initial)
             for frame in range(1, 301):
                 for rotation in rotations:
-                    rotate_rows(rows, *rotation)
+                    rotate(rows, *rotation)
                 if frame & CONSTANTS["REPAIR_MASK"] == CONSTANTS[repair_slot]:
                     rows = repair_basis(rows)
                 for row in rows:
@@ -179,18 +206,20 @@ class Math3DTest(unittest.TestCase):
         camera = matrix(0, 0, 0)
         table = reciprocal_table()
 
-        for (mesh, center, angles, *_), (name, axes, rates) in zip(ARENA, (
-            ("Cobra", (0, 2), "COBRA"),
-            ("Coriolis", (1, 2), "STATION"),
-            ("Viper", (0, 1), "COBRA"),
+        for (mesh, center, angles, *_), (name, axes, rate, sign) in zip(ARENA, (
+            ("Cobra", (0, 2), "fighter_turn", 1),
+            ("Coriolis", (0, 1), "fighter_trim", -1),
+            ("Viper", (1, 2), "fighter_trim", 1),
         )):
             records = read_records(models, mesh + "_mesh", "FCB")
             vertices = records[1:1 + records[0][0]]
             rows = matrix(*angles)
             exact_rows = rotation_matrix(*angles)
-            cosine = CONSTANTS[f"{rates}_COS"]
-            sine = CONSTANTS[f"{rates}_SIN"]
-            step = atan2(sine, cosine)
+            if mesh != "station":
+                for axis in (0, 2):
+                    rows[axis] = [-v for v in rows[axis]]
+                    exact_rows[axis] = [-v for v in exact_rows[axis]]
+            step = 2 * atan2(sign, 1 << SHEARS[rate][0])
             relative = relative_vector_q4(center, (0, 0, 0))
             center_q4 = [round_q14(dot(row, relative)) for row in camera]
             previous_errors = {}
@@ -199,7 +228,7 @@ class Math3DTest(unittest.TestCase):
 
             # Hold the camera at spawn to isolate the models' own rotations.
             for frame in range(1, 181):
-                rotate_rows(rows, *axes, cosine, sine)
+                rotate_shear(rows, *axes, rate, sign)
                 if frame & CONSTANTS["REPAIR_MASK"] == CONSTANTS[f"{mesh.upper()}_REPAIR"]:
                     rows = repair_basis(rows)
                 a, b = (exact_rows[i] for i in axes)

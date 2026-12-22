@@ -23,6 +23,141 @@ draw_pixel:
         STB     ,X
         RTS
 
+; Midpoint circle. The center is signed, the radius is 0..48. Each
+; mirrored pair clips its shared row once and clips both x coordinates.
+draw_circle:
+        LDA     #1
+        STA     <circle_clipped
+        CLRA
+        LDB     <circle_radius
+        CMPD    <circle_center
+        BGT     circle_setup
+        CMPD    <circle_center+2
+        BGT     circle_setup
+        ADDD    <circle_center+2
+        CMPD    #VIEW_H-1
+        BHI     circle_setup
+        CLRA
+        LDB     <circle_radius
+        ADDD    <circle_center
+        CMPD    #255
+        BHI     circle_setup
+        CLR     <circle_clipped
+circle_setup:
+        LDY     #pixel_masks
+        CLR     <circle_x
+        CLRA
+        LDB     <circle_radius
+        STB     <circle_y
+        COMA
+        COMB
+        ADDD    #2
+        STD     <circle_error   ; 1 - radius
+circle_octant:
+        LDA     <circle_x
+        LDB     <circle_y
+        BSR     circle_pair
+        LDA     <circle_x
+        BEQ     circle_swapped
+        NEGA
+        LDB     <circle_y
+        BSR     circle_pair
+circle_swapped:
+        LDA     <circle_y
+        CMPA    <circle_x
+        LBEQ    circle_pair_done
+        LDB     <circle_x
+        BSR     circle_pair
+        LDA     <circle_y
+        NEGA
+        LDB     <circle_x
+        BSR     circle_pair
+        INC     <circle_x
+        LDD     <circle_error
+        BMI     circle_increase
+        PSHS    D
+        DEC     <circle_y
+        CLRA
+        LDB     <circle_y
+        ASLB
+        STD     <circle_error
+        CLRA
+        LDB     <circle_x
+        ASLB
+        ADDD    #1
+        SUBD    <circle_error
+        ADDD    ,S++
+        BRA     circle_save
+circle_increase:
+        CLRA
+        LDB     <circle_x
+        ASLB
+        INCB
+        ADDD    <circle_error
+circle_save:
+        STD     <circle_error
+        LDA     <circle_x
+        CMPA    <circle_y
+        BLS     circle_octant
+        RTS
+
+circle_pair:
+        STB     <circle_dx
+        TST     <circle_clipped
+        BNE     circle_pair_clipped
+        ADDA    <circle_center+3
+        TFR     A,B
+        LDA     #32
+        MUL
+        ADDD    <back_buf
+        TFR     D,U
+        LDB     <circle_center+1
+        ADDB    <circle_dx
+        TST     <circle_dx
+        BEQ     circle_plot
+        BSR     circle_plot
+        LDB     <circle_center+1
+        SUBB    <circle_dx
+        BRA     circle_plot
+circle_pair_clipped:
+        TFR     A,B
+        SEX
+        ADDD    <circle_center+2
+        CMPD    #VIEW_H-1
+        BHI     circle_pair_done
+        LDA     #32
+        MUL
+        ADDD    <back_buf
+        TFR     D,U
+        CLRA
+        LDB     <circle_dx
+        BEQ     circle_center_pixel
+        ADDD    <circle_center
+        CMPD    #255
+        BHI     circle_left
+        BSR     circle_plot
+circle_left:
+        LDD     <circle_center
+        SUBB    <circle_dx
+        SBCA    #0
+        BRA     circle_checked_plot
+circle_center_pixel:
+        LDD     <circle_center
+circle_checked_plot:
+        CMPD    #255
+        BHI     circle_pair_done
+circle_plot:
+        TFR     B,A
+        LSRA
+        LSRA
+        LSRA
+        ANDB    #7
+        LDB     B,Y
+        ORB     A,U
+        STB     A,U
+circle_pair_done:
+        RTS
+
 draw_hline:
         LDA     <draw_x1
         CMPA    <draw_x2

@@ -1,0 +1,552 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rim Runner Ship Editor</title>
+<style>
+:root { color-scheme: dark; font: 15px/1.45 system-ui, sans-serif; background: #0a1018; color: #ecf3fa; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { padding: 1.3rem clamp(1rem, 4vw, 3rem); border-bottom: 1px solid #263749; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.15rem; }
+h3 { font-size: .85rem; color: #a9bfd2; margin: .85rem 0 .35rem; }
+main { display: grid; grid-template-columns: 15rem minmax(18rem, 1fr) 20rem; gap: 1rem; padding: 1rem; max-width: 95rem; margin: auto; align-items: start; }
+section, aside { border: 1px solid #263749; border-radius: .65rem; background: #101a26; padding: 1rem; min-width: 0; }
+button, input { font: inherit; }
+button, input[type=number] { color: inherit; background: #18283a; border: 1px solid #35506a; border-radius: .3rem; padding: .35rem .5rem; }
+button:enabled { cursor: pointer; }
+button:hover:enabled, [aria-current=true] { border-color: #64dbbe; background: #203d42; }
+button:disabled { opacity: .48; }
+:focus-visible { outline: 2px solid #78dbff; outline-offset: 2px; }
+.gallery button { display: block; width: 100%; text-align: left; margin: .25rem 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: .45rem .75rem; align-items: center; margin: .7rem 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: .4rem; margin: .8rem 0; }
+.stats div { background: #162536; border-radius: .3rem; padding: .35rem .5rem; }
+dt { color: #b4c9db; font-size: .78rem; }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+canvas { width: 100%; display: block; aspect-ratio: 4/3; background: #070c13; border: 1px solid #30435a; border-radius: .3rem; image-rendering: pixelated; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+.hint, #role { color: #b4c9db; }
+.hint { font-size: .82rem; }
+#feedback { min-height: 1.5rem; color: #a8e4ff; }
+#validation { margin: .65rem 0; color: #82e5c9; }
+#validation.invalid { color: #ffc280; }
+.scroll { max-height: 28rem; overflow: auto; }
+table { width: 100%; border-collapse: collapse; text-align: center; }
+th { color: #b4c9db; }
+td, th { padding: .2rem .1rem; }
+td input[type=number], #scale { width: 3.9rem; }
+textarea { width: 100%; min-height: 7rem; margin-top: .45rem; resize: vertical; background: #09111b; color: #e1f0ff; border: 1px solid #35506a; }
+@media (max-width: 1050px) { main { grid-template-columns: 12rem minmax(0, 1fr); } #edit { grid-column: 2; } }
+@media (max-width: 670px) { main { display: flex; flex-direction: column; } main > * { width: 100%; } }
+</style>
+</head>
+<body>
+<header><h1>Rim Runner Ship Editor</h1></header>
+<main>
+<aside><h2>Ship gallery</h2><nav class="gallery" id="gallery" aria-label="Ship catalog"></nav></aside>
+<section aria-labelledby="ship-name">
+  <h2 id="ship-name"></h2><p id="role"></p>
+  <dl class="stats" id="stats"></dl>
+  <canvas id="view" width="640" height="480" aria-label="Rotatable 3D wireframe preview" tabindex="0"></canvas>
+  <div class="toolbar">
+    <label><input id="spin" type="checkbox"> Auto-spin</label>
+    <label><input id="cull" type="checkbox" checked> Backface culling</label>
+    <label><input id="pmode" type="checkbox"> PMODE 4</label>
+    <label><input id="artifacts" type="checkbox" disabled> NTSC colors</label>
+    <label><input id="indices" type="checkbox"> Vertex indices</label>
+    <label>Zoom <input id="zoom" type="range" min="35" max="180" value="100"></label>
+    <button id="reset-view" type="button">Reset view</button>
+  </div>
+  <p class="hint">Drag to pitch and yaw. Shift-drag to roll. Use arrow keys and Q/E with the viewport focused.</p>
+</section>
+<section id="edit" aria-labelledby="edit-title">
+  <h2 id="edit-title">Mesh vertices</h2>
+  <div class="toolbar">
+    <label><input id="mirror" type="checkbox"> X-mirror edits</label>
+    <button id="add" type="button">Add vertex</button>
+    <button id="center" type="button">Center</button>
+    <label>Factor <input id="scale" type="number" min=".05" max="10" step=".05" value="1"></label>
+    <button id="apply-scale" type="button">Scale</button>
+  </div>
+  <div class="scroll">
+    <table aria-label="Mesh vertices"><thead><tr><th scope="col">#</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Z</th><th scope="col">Delete</th></tr></thead><tbody id="vertices"></tbody></table>
+  </div>
+  <p id="validation" role="status"></p>
+  <h2>Import and export</h2>
+  <div class="toolbar">
+    <button id="import" type="button">Import JSON</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+    <button id="export-ship" type="button">Export ship JSON</button>
+    <button id="export-catalog" type="button">Export catalog JSON</button>
+    <button id="copy-asm" type="button">Copy assembly</button>
+    <button id="export-asm" type="button">Download assembly</button>
+  </div>
+  <p id="feedback" role="status"></p>
+  <details id="assembly"><summary>6809 assembly</summary><textarea id="asm" readonly aria-label="6809 assembly"></textarea></details>
+</section>
+</main>
+<script id="starter-catalog" type="application/json">
+{
+  "cobra": {"name": "Cobra Mk III", "category": "player", "role": "Multirole trader", "label": "cobra_mesh", "mass": 130, "turn": 5, "speed": 44, "shields": 38, "cargo": 20, "slots": 7, "price": 8500, "vertices": [[-24, 0, -12], [24, 0, -12], [-8, 0, 20], [8, 0, 20], [-12, 8, -12], [12, 8, -12], [0, -6, -12]]},
+  "adder": {"name": "Adder", "category": "player", "role": "Light trader / scout", "label": "adder_mesh", "mass": 75, "turn": 6, "speed": 38, "shields": 24, "cargo": 10, "slots": 5, "price": 4200, "vertices": [[-12, -5, -15], [12, -5, -15], [-12, 5, -15], [12, 5, -15], [-6, -3, 15], [6, -3, 15], [-6, 3, 15], [6, 3, 15]]},
+  "krait": {"name": "Krait", "category": "player", "role": "Fast interceptor / courier", "label": "krait_mesh", "mass": 60, "turn": 8, "speed": 58, "shields": 26, "cargo": 6, "slots": 6, "price": 7200, "vertices": [[-21, 0, -11], [21, 0, -11], [0, -4, -11], [0, 4, -11], [0, 0, 24], [0, 8, 1]]},
+  "python": {"name": "Python", "category": "player", "role": "Heavy freighter", "label": "python_mesh", "mass": 220, "turn": 3, "speed": 31, "shields": 56, "cargo": 48, "slots": 8, "price": 19600, "vertices": [[-12, -8, -18], [12, -8, -18], [17, 0, -18], [12, 8, -18], [-12, 8, -18], [-17, 0, -18], [-12, -8, 8], [12, -8, 8], [17, 0, 8], [12, 8, 8], [-12, 8, 8], [-17, 0, 8], [0, 0, 24]]},
+  "viper": {"name": "Viper", "category": "npc", "role": "System police", "label": "viper_mesh", "mass": 82, "turn": 8, "speed": 54, "shields": 32, "cargo": 0, "slots": 5, "price": 0, "vertices": [[-14, 0, -10], [14, 0, -10], [-3, 0, 22], [3, 0, 22], [0, 7, -10], [0, -4, -10]]},
+  "sidewinder": {"name": "Sidewinder", "category": "npc", "role": "Pirate raider", "label": "sidewinder_mesh", "mass": 65, "turn": 7, "speed": 47, "shields": 23, "cargo": 4, "slots": 4, "price": 0, "vertices": [[-18, 0, -10], [18, 0, -10], [0, -5, -10], [0, 7, -10], [-5, 0, 16], [5, 0, 16]]},
+  "shuttle": {"name": "Shuttle", "category": "npc", "role": "Orbital transporter", "label": "shuttle_mesh", "mass": 92, "turn": 3, "speed": 24, "shields": 18, "cargo": 12, "slots": 2, "price": 0, "vertices": [[-9, -6, -13], [9, -6, -13], [9, 6, -13], [-9, 6, -13], [0, -6, 14], [0, 6, 14]]},
+  "asp": {"name": "Asp", "category": "npc", "role": "Military interceptor", "label": "asp_mesh", "mass": 112, "turn": 7, "speed": 55, "shields": 44, "cargo": 4, "slots": 7, "price": 0, "vertices": [[-20, 0, -4], [20, 0, -4], [0, -8, -4], [0, 8, -4], [0, 0, -20], [0, 0, 24]]},
+  "coriolis": {"name": "Coriolis", "category": "station", "role": "Octagonal trade hub", "label": "station_mesh", "mass": 0, "turn": 0, "speed": 0, "shields": 96, "cargo": 0, "slots": 0, "price": 0, "vertices": [[-9, -23, -11], [9, -23, -11], [23, -9, -11], [23, 9, -11], [9, 23, -11], [-9, 23, -11], [-23, 9, -11], [-23, -9, -11], [-9, -23, 11], [9, -23, 11], [23, -9, 11], [23, 9, 11], [9, 23, 11], [-9, 23, 11], [-23, 9, 11], [-23, -9, 11]]},
+  "outpost": {"name": "Frontier Outpost", "category": "station", "role": "Hexagonal frontier port", "label": "outpost_mesh", "mass": 0, "turn": 0, "speed": 0, "shields": 64, "cargo": 0, "slots": 0, "price": 0, "vertices": [[-13, -14, -8], [13, -14, -8], [22, 0, -8], [13, 14, -8], [-13, 14, -8], [-22, 0, -8], [-13, -14, 8], [13, -14, 8], [22, 0, 8], [13, 14, 8], [-13, 14, 8], [-22, 0, 8]]},
+  "dodo": {"name": "Dodo", "category": "station", "role": "Truncated high-tech hub", "label": "dodo_mesh", "mass": 0, "turn": 0, "speed": 0, "shields": 112, "cargo": 0, "slots": 0, "price": 0, "vertices": [[0, -17, -17], [0, -17, 17], [0, 17, -17], [0, 17, 17], [-17, 0, -17], [-17, 0, 17], [17, 0, -17], [17, 0, 17], [-17, -17, 0], [-17, 17, 0], [17, -17, 0], [17, 17, 0]]}
+}
+</script>
+<script>
+"use strict";
+const MAX_EDIT_POINTS = 32;
+const groups = {player: "Player", npc: "Enemy / Neutral", station: "Station"};
+const stats = {mass: "Mass (t)", turn: "Turn", speed: "Speed", shields: "Shields", cargo: "Cargo (t)", slots: "Slots", price: "Price (cr)"};
+const get = id => document.getElementById(id);
+const control = id => get(id).checked;
+const subtract = (a, b) => a.map((value, i) => value - b[i]);
+const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+const cross = ([x, y, z], [u, v, w]) => [y * w - z * v, z * u - x * w, x * v - y * u];
+const mirrored = ([x, y, z]) => [-x, y, z];
+const samePoint = (a, b) => a.every((value, i) => value === b[i]);
+const withinCoordinateBudget = value => Number.isInteger(value) && Math.abs(value) <= 30;
+const roundSymmetric = value => Math.sign(value) * Math.round(Math.abs(value));
+
+function gcd(a, b) {
+  while (b) [a, b] = [b, a % b];
+  return a;
+}
+
+function* triples(values) {
+  for (let i = 0; i < values.length - 2; i++)
+    for (let j = i + 1; j < values.length - 1; j++)
+      for (let k = j + 1; k < values.length; k++)
+        yield [values[i], values[j], values[k]];
+}
+
+function convexMesh(vertices) {
+  // Each coplanar polygon gets one exact primitive support plane.
+  const unique = new Map();
+  const issues = [];
+  for (const [a, b, c] of triples(vertices)) {
+    let n = cross(subtract(b, a), subtract(c, a));
+    const divisor = n.reduce((d, value) => gcd(d, Math.abs(value)), 0);
+    if (!divisor) continue;
+    n = n.map(value => value / divisor);
+    let d = dot(n, a);
+    const offsets = vertices.map(vertex => dot(n, vertex) - d);
+    const low = Math.min(...offsets), high = Math.max(...offsets);
+    if (low >= 0 && high > 0) {
+      n = n.map(value => -value);
+      d = -d;
+    } else if (!(low < 0 && high <= 0)) {
+      continue;
+    }
+    unique.set([...n, d].join(","), {n, d});
+  }
+  const planes = [...unique.values()].sort((a, b) =>
+    a.n[0] - b.n[0] || a.n[1] - b.n[1] || a.n[2] - b.n[2] || a.d - b.d);
+  const incidence = vertices.map(vertex => planes.flatMap(({n, d}, face) => dot(n, vertex) === d ? [face] : []));
+  const edges = [];
+  incidence.forEach((faces, i) => {
+    for (let j = i + 1; j < vertices.length; j++) {
+      if (samePoint(vertices[i], vertices[j])) continue;
+      const adjacent = faces.filter(face => incidence[j].includes(face));
+      if (adjacent.length === 2) edges.push([i, j, ...adjacent]);
+    }
+  });
+  const radius = Math.sqrt(vertices.reduce((largest, v) => Math.max(largest, dot(v, v)), 0));
+  const euler = vertices.length - edges.length + planes.length;
+  if (vertices.length > 16) issues.push("Vertex budget >16");
+  if (planes.length > 16) issues.push("Face budget >16");
+  if (radius > 32) issues.push("Radius >32");
+  if (new Set(vertices.map(v => v.join(","))).size !== vertices.length) issues.push("Duplicate vertices");
+  if (planes.length < 4) issues.push("A 3D hull requires four or more noncoplanar points");
+  else {
+    // At a hull corner its incident plane normals span all three dimensions.
+    const interior = incidence.flatMap((faces, i) =>
+      [...triples(faces.map(face => planes[face].n))].some(([a,b,c]) => dot(cross(a,b),c)) ? [] : [i]);
+    if (interior.length) issues.push("Non-corner vertices " + interior.join(", "));
+    if (euler !== 2) issues.push("Euler check failed");
+  }
+  if (planes.some(({n}) => n.some(value => Math.abs(value) > 127))) issues.push("Exact normal outside ±127");
+  if (planes.some(({d}) => d < -32768 || d > 32767)) issues.push("Plane distance outside signed 16-bit range");
+  return {planes, edges, radius, euler, issues};
+}
+
+function toAssembly(ship, mesh) {
+  const fcb = row => "        FCB " + row.join(",");
+  return [
+    ship.label + ":",
+    fcb([ship.vertices.length, mesh.planes.length, mesh.edges.length]),
+    ...ship.vertices.map(fcb),
+    ...mesh.planes.flatMap(({n, d}) => [fcb(n), "        FDB " + d]),
+    ...mesh.edges.map(([i, j, a, b]) => fcb([11 * i, 11 * j, a, b])),
+  ].join("\n") + "\n";
+}
+
+let catalog = JSON.parse(get("starter-catalog").textContent);
+let selected = Object.keys(catalog)[0];
+const ship = () => catalog[selected];
+let mesh;
+let pitch, yaw, roll;
+const canvas = get("view");
+const ctx = canvas.getContext("2d");
+
+function renderGallery() {
+  get("gallery").replaceChildren();
+  for (const [category, title] of Object.entries(groups)) {
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+    get("gallery").append(heading);
+    for (const [id, entry] of Object.entries(catalog)) {
+      if (entry.category !== category) continue;
+      const button = document.createElement("button");
+      button.textContent = entry.name;
+      button.setAttribute("aria-current", String(id === selected));
+      button.onclick = () => select(id);
+      get("gallery").append(button);
+    }
+  }
+}
+
+function select(id) {
+  selected = id;
+  get("ship-name").textContent = ship().name;
+  get("role").textContent = ship().role;
+  get("feedback").textContent = "";
+  resetView();
+  renderGallery();
+  renderTable();
+  updateMesh();
+  draw();
+}
+
+function renderTable() {
+  const body = get("vertices");
+  body.replaceChildren();
+  ship().vertices.forEach((vertex, index) => {
+    const row = body.insertRow();
+    row.insertCell().textContent = index;
+    vertex.forEach((value, axis) => {
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = -30;
+      input.max = 30;
+      input.step = 1;
+      input.value = value;
+      input.setAttribute("aria-label", `Vertex ${index} ${"XYZ"[axis]}`);
+      input.dataset.vertexAxis = `${index}-${axis}`;
+      input.oninput = () => {
+        if (input.value !== "" && withinCoordinateBudget(input.valueAsNumber)) {
+          setVertex(index, axis, input.valueAsNumber);
+        }
+      };
+      input.onchange = () => { input.value = ship().vertices[index][axis]; };
+      row.insertCell().append(input);
+    });
+    const button = document.createElement("button");
+    button.textContent = "×";
+    button.setAttribute("aria-label", `Delete vertex ${index}`);
+    button.onclick = () => deleteVertex(index);
+    row.insertCell().append(button);
+  });
+}
+
+function setVertex(index, axis, value) {
+  const vertices = ship().vertices;
+  const previous = vertices[index].slice();
+  const current = previous.slice();
+  current[axis] = value;
+  const partner = previous[0] ? vertices.findIndex(v => samePoint(v, mirrored(previous))) : -1;
+  if (control("mirror") && current[0] && partner < 0 && vertices.length === MAX_EDIT_POINTS) {
+    get("feedback").textContent = "Remove a vertex before adding its mirror.";
+    return;
+  }
+  vertices[index] = current;
+  if (control("mirror")) {
+    if (partner >= 0 && current[0] === 0) {
+      vertices.splice(partner, 1);
+      redrawTableFocus(index - Number(partner < index), axis);
+    } else if (partner >= 0) {
+      vertices[partner] = mirrored(current);
+      vertices[partner].forEach((n, i) => {
+        document.querySelector(`[data-vertex-axis="${partner}-${i}"]`).value = n;
+      });
+    } else if (current[0] !== 0) {
+      vertices.push(mirrored(current));
+      redrawTableFocus(index, axis);
+    }
+  }
+  updateMesh();
+}
+
+function redrawTableFocus(index, axis) {
+  renderTable();
+  document.querySelector(`[data-vertex-axis="${index}-${axis}"]`).focus();
+}
+
+function deleteVertex(index) {
+  const vertices = ship().vertices;
+  const x = vertices[index][0];
+  const partner = control("mirror") && x !== 0
+    ? vertices.findIndex(v => samePoint(v, mirrored(vertices[index]))) : -1;
+  ship().vertices = vertices.filter((_, i) => i !== index && i !== partner);
+  renderTable();
+  updateMesh();
+}
+
+function updateMesh() {
+  const {vertices} = ship();
+  mesh = convexMesh(vertices);
+  const {planes, edges, issues, radius, euler} = mesh;
+  const valid = issues.length === 0;
+  const bytes = 3 + vertices.length * 3 + planes.length * 5 + edges.length * 4;
+  const values = {...Object.fromEntries(Object.entries(stats).map(([key, label]) => [label, ship()[key]])),
+    "Vertices": vertices.length, "Faces": planes.length, "Edges": edges.length, "Bytes": bytes, "Radius": radius.toFixed(2)};
+  get("stats").replaceChildren(...Object.entries(values).map(([label, value]) => {
+    const cell = document.createElement("div");
+    const term = document.createElement("dt");
+    const number = document.createElement("dd");
+    term.textContent = label;
+    number.textContent = value;
+    cell.append(term, number);
+    return cell;
+  }));
+  get("validation").textContent = `V − E + F = ${euler}. ` + (valid ? "Fits 6809 mesh format." : issues.join(" · "));
+  get("validation").classList.toggle("invalid", !valid);
+  get("asm").value = valid ? toAssembly(ship(), mesh) : "";
+  for (const id of ["export-ship", "copy-asm", "export-asm"]) get(id).disabled = !valid;
+  get("export-catalog").disabled = !valid || Object.values(catalog).some(entry =>
+    entry !== ship() && convexMesh(entry.vertices).issues.length > 0);
+  get("add").disabled = vertices.length === MAX_EDIT_POINTS;
+  get("feedback").textContent = get("export-catalog").disabled && valid
+    ? "Resolve invalid meshes in other gallery entries before exporting the catalog." : "";
+  draw();
+}
+
+function transformVertices(transform) {
+  const vertices = ship().vertices.map(v => v.map(transform).map(roundSymmetric));
+  if (vertices.some(v => !v.every(withinCoordinateBudget))) {
+    get("feedback").textContent = "This transform would exceed the ±30 coordinate range.";
+    return;
+  }
+  ship().vertices = vertices;
+  renderTable();
+  updateMesh();
+}
+
+get("add").onclick = () => {
+  const vertices = ship().vertices;
+  // A centerline seed keeps mirror editing explicit and never exceeds the table limit.
+  const point = Array.from({length: 61}, (_, i) => [0, 0, i - 30])
+    .sort((a, b) => Math.abs(a[2]) - Math.abs(b[2]))
+    .find(candidate => !vertices.some(v => samePoint(v, candidate)));
+  vertices.push(point);
+  redrawTableFocus(vertices.length - 1, 0);
+  updateMesh();
+};
+get("center").onclick = () => {
+  if (!ship().vertices.length) return;
+  const center = [0, 1, 2].map(i => {
+    const values = ship().vertices.map(v => v[i]);
+    return (Math.min(...values) + Math.max(...values)) / 2;
+  });
+  transformVertices((value, axis) => value - center[axis]);
+};
+get("apply-scale").onclick = () => {
+  const factor = get("scale").valueAsNumber;
+  if (!(factor >= .05 && factor <= 10)) {
+    get("feedback").textContent = "Enter a scale factor between 0.05 and 10.";
+    return;
+  }
+  transformVertices(value => value * factor);
+};
+
+function resetView() {
+  pitch = -.3;
+  yaw = 2.65;
+  roll = .02;
+  get("zoom").value = 100;
+}
+function rotation() {
+  const cx = Math.cos(pitch), cy = Math.cos(yaw), cz = Math.cos(roll);
+  const sx = Math.sin(pitch), sy = Math.sin(yaw), sz = Math.sin(roll);
+  return [
+    [cz*cy, cz*sy*sx - sz*cx, cz*sy*cx + sz*sx],
+    [sz*cy, sz*sy*sx + cz*cx, sz*sy*cx - cz*sx],
+    [-sy, cy*sx, cy*cx],
+  ];
+}
+function rasterLine([x, y], [x1, y1], colors) {
+  const dx = Math.abs(x1 - x), dy = -Math.abs(y1 - y);
+  const sx = Math.sign(x1 - x), sy = Math.sign(y1 - y);
+  let error = dx + dy;
+  while (true) {
+    ctx.fillStyle = colors[x & 1];
+    ctx.fillRect(x, y, 1, 1);
+    if (x === x1 && y === y1) break;
+    const twice = error * 2;
+    if (twice >= dy) { error += dy; x += sx; }
+    if (twice <= dx) { error += dx; y += sy; }
+  }
+}
+function draw() {
+  if (!mesh) return;
+  const pmode = control("pmode");
+  const width = pmode ? 256 : 640, height = pmode ? 192 : 480;
+  if (canvas.width !== width) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  ctx.fillStyle = pmode ? "#000" : "#070c13";
+  ctx.fillRect(0, 0, width, height);
+  const matrix = rotation();
+  const depth = 125 - Number(get("zoom").value) * .38;
+  const eye = matrix[2].map(n => -depth * n);
+  const focal = pmode ? 100 : 250;
+  const project = v => {
+    const [x, y, z] = matrix.map(row => dot(row, v));
+    return [Math.round(width / 2 + focal * x / (z + depth)), Math.round(height / 2 - focal * y / (z + depth))];
+  };
+  const visibleFaces = mesh.planes.map(({n, d}) => dot(n, eye) > d);
+  const points = ship().vertices.map(project);
+  const line = (start, end, color) => {
+    if (pmode) {
+      rasterLine(start, end, control("artifacts") ? ["#f1a655", "#61abf3"] : ["#fff", "#fff"]);
+    } else {
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(...start);
+      ctx.lineTo(...end);
+      ctx.stroke();
+    }
+  };
+  const edgeColor = mesh.issues.length ? "#ffbf7f" : "#70e4c8";
+  for (const [a, b, f0, f1] of mesh.edges) {
+    if (!control("cull") || visibleFaces[f0] || visibleFaces[f1]) line(points[a], points[b], edgeColor);
+  }
+  const origin = project([0, 0, 0]);
+  const nose = project([0, 0, Math.max(24, ...ship().vertices.map(v => v[2])) + 9]);
+  line(origin, nose, "#ffa66b");
+  ctx.fillStyle = pmode ? "#fff" : "#ffa66b";
+  ctx.font = pmode ? "9px monospace" : "14px monospace";
+  ctx.fillText("+Z", nose[0] + 3, nose[1] - 3);
+  if (control("indices") || mesh.issues.length) {
+    ctx.fillStyle = pmode ? "#fff" : "#dde9ff";
+    points.forEach(([x, y], i) => {
+      ctx.fillRect(x - 1, y - 1, 3, 3);
+      if (control("indices")) ctx.fillText(i, x + 4, y - 3);
+    });
+  }
+}
+
+let drag = null;
+canvas.addEventListener("pointerdown", event => {
+  canvas.focus();
+  canvas.setPointerCapture(event.pointerId);
+  drag = [event.clientX, event.clientY];
+});
+canvas.addEventListener("pointermove", event => {
+  if (!drag) return;
+  const dx = event.clientX - drag[0], dy = event.clientY - drag[1];
+  if (event.shiftKey) roll += (dx + dy) * .012;
+  else { yaw += dx * .012; pitch += dy * .012; }
+  drag = [event.clientX, event.clientY];
+  draw();
+});
+canvas.addEventListener("lostpointercapture", () => { drag = null; });
+canvas.addEventListener("keydown", event => {
+  const direction = {ArrowLeft: [0,-1,0], ArrowRight: [0,1,0], ArrowUp: [-1,0,0],
+    ArrowDown: [1,0,0], q: [0,0,-1], e: [0,0,1]}[event.key];
+  if (!direction) return;
+  event.preventDefault();
+  pitch += direction[0] * .1;
+  yaw += direction[1] * .1;
+  roll += direction[2] * .1;
+  draw();
+});
+get("reset-view").onclick = () => { resetView(); draw(); };
+get("pmode").onchange = () => { get("artifacts").disabled = !control("pmode"); draw(); };
+for (const id of ["cull", "artifacts", "indices", "zoom"]) get(id).oninput = draw;
+let frame = null;
+let previousTime = null;
+function animate(time) {
+  if (previousTime !== null && !drag) yaw += Math.min(time - previousTime, 50) * .00055;
+  previousTime = time;
+  draw();
+  frame = requestAnimationFrame(animate);
+}
+get("spin").onchange = () => {
+  if (control("spin")) frame = requestAnimationFrame(animate);
+  else { cancelAnimationFrame(frame); previousTime = null; }
+};
+
+function importCatalog(candidate) {
+  if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) throw Error("Expected a JSON object keyed by ship ID.");
+  const entries = Object.entries(candidate);
+  if (!entries.length) throw Error("The imported catalog is empty.");
+  for (const [id, entry] of entries) {
+    if (!/^[a-z][a-z0-9_]*$/.test(id) || !entry || typeof entry !== "object" ||
+        !Object.hasOwn(groups, entry.category) || typeof entry.label !== "string" ||
+        !/^[a-z][a-z0-9_]*$/i.test(entry.label) ||
+        !["name", "role"].every(key => typeof entry[key] === "string" && entry[key].trim()) ||
+        !Object.keys(stats).every(key => Number.isSafeInteger(entry[key]) && entry[key] >= 0) ||
+        !Array.isArray(entry.vertices) || entry.vertices.length > MAX_EDIT_POINTS ||
+        entry.vertices.some(v => !Array.isArray(v) || v.length !== 3 || !v.every(withinCoordinateBudget))) {
+      throw Error(`Invalid ship entry "${id}". Use an exported entry as the schema.`);
+    }
+  }
+  const merged = {...catalog, ...candidate};
+  const labels = Object.values(merged).map(entry => entry.label.toLowerCase());
+  if (new Set(labels).size !== labels.length) throw Error("Assembly labels must be unique.");
+  catalog = merged;
+  select(entries[0][0]);
+  get("feedback").textContent = `Imported ${entries.length} ship entries.`;
+}
+get("import").onclick = () => get("file").click();
+get("file").onchange = async () => {
+  const file = get("file").files[0];
+  if (!file) return;
+  try { importCatalog(JSON.parse(await file.text())); }
+  catch (error) { get("feedback").textContent = error.message; }
+  finally { get("file").value = ""; }
+};
+
+function download(name, value, type) {
+  const url = URL.createObjectURL(new Blob([value], {type}));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function exportJson(name, entries) {
+  download(name, JSON.stringify(entries, null, 2) + "\n", "application/json");
+}
+get("export-ship").onclick = () => exportJson(`${selected}.json`, {[selected]: ship()});
+get("export-catalog").onclick = () => exportJson("ships.json", catalog);
+get("export-asm").onclick = () => download(`${ship().label}.asm`, get("asm").value, "text/plain");
+get("copy-asm").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(get("asm").value);
+    get("feedback").textContent = "Assembly copied.";
+  } catch {
+    get("assembly").open = true;
+    get("asm").focus();
+    get("asm").select();
+    get("feedback").textContent = document.execCommand("copy") ? "Assembly copied." : "Assembly selected. Press Ctrl+C or Command+C to copy.";
+  }
+};
+
+select(selected);
+</script>
+</body>
+</html>

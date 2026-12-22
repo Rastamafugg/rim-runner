@@ -1,6 +1,6 @@
-﻿# Rim Runner Phase 2 architecture
+﻿# Rim Runner engine architecture
 
-Rim Runner is a PMODE 4 cartridge prototype for the NTSC TRS-80 Color Computer 1 and 2 with an MC6809E, MC6847 video display generator (VDG), MC6883 synchronous address multiplexer (SAM), and 16 KB of RAM. The opening arena places a neutral Coriolis station to the left, a hostile Cobra near the reticle, and a hostile Viper interceptor on the right.
+Rim Runner is a PMODE 4 cartridge prototype for the NTSC TRS-80 Color Computer 1 and 2 with an MC6809E, MC6847 video display generator (VDG), MC6883 synchronous address multiplexer (SAM), and at least 16 KB of RAM. The opening arena places a neutral Coriolis station to the left, a hostile Cobra near the reticle, and a hostile Viper interceptor on the right. On a 32 KB MAME CoCo 2 with a Multi-Pak Interface (MPI) and the Rim Runner floppy, the center fighter is a disk-loaded Krait.
 
 ## Controls
 
@@ -13,6 +13,7 @@ Rim Runner is a PMODE 4 cartridge prototype for the NTSC TRS-80 Color Computer 1
 | Translate up / down | I / K |
 | Increase / decrease forward or reverse throttle | Q / E or + / − |
 | Pulse laser | Space |
+| Save / reload Commander on floppy | V / N |
 
 PIA0 is the first peripheral interface adapter. The scanner writes one active-low column to its port B at `$FF02` and samples the active-low row bits at port A, `$FF00`. Rows and columns are numbered from zero. The dash key is row 5, column 5. Plus is Shift (row 6, column 7) held with semicolon (row 5, column 3). The arrow keys and Space are on row 3 at columns 3 through 7. These bindings follow the MAME CoCo keyboard matrix and the reference cartridge scanner. [MAME CoCo 1/2 keyboard definition](https://github.com/mamedev/mame/blob/master/src/mame/trs/coco12.cpp)
 
@@ -20,16 +21,19 @@ PIA0 is the first peripheral interface adapter. The scanner writes one active-lo
 
 | Address range | Use |
 |---|---|
-| `$0000–$010B` | Color BASIC low RAM, preserved |
+| `$0000–$0108` | Color BASIC low RAM |
+| `$0109–$010B` | NMI hook, temporarily redirected to RAM during floppy access |
 | `$010C–$010E` | Color BASIC IRQ hook, a three-byte extended `JMP irq_handler` installed by the cartridge |
 | `$010F–$01FF` | System stack reservation, growing down from `S=$0200` |
-| `$0200–$029B` | Active direct-page state with `DP=$02` |
-| `$029C–$02FF` | Free direct-page RAM |
-| `$0300–$03E9` | Matrices, object data, projected vertices, and face flags |
-| `$03EA–$0FFF` | Free extended RAM |
+| `$0200–$02F8` | Active direct-page state with `DP=$02` during flight |
+| `$0300–$04CA` | Matrices, object data, projected vertices, face flags and combat scratch |
+| `$0600–$0637` | Commander fields and disk state |
+| `$0900–$09FF` | Save readback buffer |
+| `$0C00–$0CFF`, `$0D00–$0DFF` | Disk directory and Commander sector buffers |
+| `$0E00–$0F53` | Copied MPI and FDC trampoline |
 | `$1000–$27FF` | FB0, viewport at `$1000–$21FF`, cockpit at `$2200–$27FF` |
 | `$2800–$3FFF` | FB1, viewport at `$2800–$39FF`, cockpit at `$3A00–$3FFF` |
-| `$4000–$7FFF` | Outside the 16 KB RAM requirement |
+| `$4000–$7FFF` | Disk mesh overlay window on hybrid systems |
 | `$8000–$BFFF` | System ROM window, managed by the CoCo |
 | `$C000–$FEFF` | Cartridge ROM window, with entry at `$C000` |
 | `$FF00–$FFEF` | Hardware I/O and SAM controls |
@@ -71,7 +75,7 @@ The mesh and center projector uses `(z_q5 + 16) >> 5` to select the reciprocal t
 
 The starfield holds 20 seeded points in the wrapping sector. The star renderer subtracts the rounded ship origin with wrapping byte arithmetic and transforms the result with signed-byte Q1.7 dots. It rotates the common fraction between the rounded and actual origin once per frame and subtracts that correction from each dot to preserve fractional translation. It checks depth first. For visible depths it takes the rounded high byte of the nearest Q12 reciprocal entry, giving an unsigned Q4 factor without interpolation. It checks the x coordinate before calculating y and plots one pixel for each visible star. Object centers subtract the player position truncated to Q4 and wrap each relative axis to the signed range from −128 to 127 15/16 units.
 
-The engine transforms the three centers once per simulation step. Targeting, enemy range checks, rendering, and the scanner share those centers. Three comparisons sort object indices by signed camera-space depth, farthest first. Each mesh is convex and uses outward support planes `n dot p = d`. Culling transforms the center-to-camera displacement into mesh coordinates, then marks faces for which the eye lies strictly outside the face plane. An edge is eligible if either adjacent face is marked. Sorting orders entire wireframes, with no filled-face occlusion or depth buffer.
+The engine transforms the three centers once per simulation step. Targeting, enemy range checks, rendering, and the scanner share those centers. Three comparisons sort object indices by signed camera-space depth, farthest first. Each mesh is convex and uses outward support planes `n dot p = d`. Culling transforms the center-to-camera displacement into mesh coordinates, then uses a signed 24-bit sum to mark faces for which the eye lies strictly outside the face plane. An edge is eligible if either adjacent face is marked. Sorting orders entire wireframes, with no filled-face occlusion or depth buffer.
 
 The RAM object array at `objects` holds three 37-byte records. The engine copies their initial data from ROM on boot and after a hull breach.
 
@@ -129,8 +133,18 @@ The six-bit DAC uses PA7–PA2 of PIA1 at `$FF20`. Misses use a descending squar
 
 ## Build and verification
 
-Run `.\build.ps1` with lwasm 4.24 available in WSL. The build treats warnings as failures, checks the object and vertex record sizes and address bounds, and outputs 16,384-byte cartridge images plus the listing, map, and symbols. Run `python -B tools/gen_assets.py` to regenerate mesh, bitmap, and reciprocal tables.
+Run `.\build.ps1` with lwasm 4.24 available in WSL and Python 3.9 or newer on PATH. The build treats assembler warnings as failures and checks the object, vertex, ROM and RAM bounds. It outputs 16,384-byte `rimrunner.rom` and `rimrunner.ccc` files, a 161,280-byte `rimrunner.dsk`, and the assembly listing, map, and symbols. Run `python -B tools/gen_assets.py` to regenerate mesh, bitmap, and reciprocal tables.
 
 Run `python -B tools/test_math3d.py` for the fixed-point tests, including the Viper's convex topology and 180-step spawn-view comparisons. Maximum pre-rounding error was 0.0378 px for Cobra, 0.0399 px for Coriolis, and 0.0306 px for Viper.
 
-Run `.\tools\verify_mame.ps1` for the 16 KB `coco2b` verification. The harness measures 18 presentations across 120 jiffies, or 9.00 frames/s at 60 jiffies/s. It checks boot contacts, keyboard flight, autonomous pursuit and peel-away, lock, damage, kill tally, DAC writes, a full explosion and respawn, near-plane clipping, and the shield pixels through damage, recharge, and breach recovery. The same harness also passed on MAME `coco -ramsize 16K` at 9.00 frames/s. It writes `verify_boot.png`, `verify_flight.png`, `verify_laser.png`, `verify_combat.png`, and `verify_shields.png` under `build/`.
+Run `.\tools\verify_mame.ps1` for the 16 KB `coco2b` verification. The Step 5 build passed with 70 presentations across 480 jiffies, or 8.75 frames/s at 60 jiffies/s. The harness checks ROM mesh fallback, boot contacts, keyboard flight, autonomous pursuit and peel-away, lock, damage, kill tally, DAC writes, explosion and respawn, near-plane clipping, and shield damage, recharge, and breach recovery. It writes six screenshots under `build/`.
+
+Run `.\tools\verify_hybrid.ps1` to verify the 32 KB hybrid in MAME 0.277. The harness sets the virtual MPI front-panel switch to Slot 1 in `build/verify-hybrid-cfg/coco2b.cfg`. The corresponding interactive command after the harness has created that configuration is:
+
+```powershell
+& 'D:\retro\coco\mame\mame.exe' coco2b -rompath 'D:\retro\coco\mame\roms' -ramsize 32K `
+  -ext multi -ext:multi:slot4 fdc -ext:multi:slot4:fdc:wd17xx:0 35dd `
+  -cart2 build/rimrunner.ccc -flop1 build/rimrunner.dsk -cfg_directory build/verify-hybrid-cfg -window
+```
+
+The harness compared the `RIM1` directory and all 1,533 mesh bytes with the image, then observed the ROM renderer read Krait edges directly from overlay RAM. The Krait begins at `$411E`. The run presented 68 frames over 480 jiffies, or 8.50 frames/s in nominal 1.79 MHz ROM mode, and captured `build/verify_hybrid_mesh.png`. On a writable disk copy it saved and restored credits `$01020304`, kills `$1234`, and the other Commander fields. The host inspection confirmed checksum `$048D` and verified that writes were confined to track 34, sector 1. Empty media and a corrupt save checksum also passed their respective fallback checks. [Disk and Commander record layouts](game-design.md#disk-layout-and-loading)

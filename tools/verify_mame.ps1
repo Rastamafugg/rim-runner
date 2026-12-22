@@ -45,7 +45,7 @@ foreach ($binding in $bindingChecks) {
     }
 }
 
-$screenshotNames = @('verify_boot.png', 'verify_flight.png', 'verify_laser.png', 'verify_combat.png', 'verify_shields.png')
+$screenshotNames = @('verify_boot.png', 'verify_flight.png', 'verify_laser.png', 'verify_combat.png', 'verify_shields.png', 'verify_bolts.png')
 $screenshotPaths = @($screenshotNames | ForEach-Object { Join-Path $buildDir $_ })
 foreach ($screenshotPath in $screenshotPaths) {
     $resolvedScreenshot = [IO.Path]::GetFullPath($screenshotPath)

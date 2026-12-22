@@ -21,6 +21,7 @@ SAM_F4_SET      EQU $FFCF
 SAM_F5_CLR      EQU $FFD0
 SAM_F6_CLR      EQU $FFD2
 IRQ_HOOK        EQU $010C
+NMI_HOOK        EQU $0109
 STACK_TOP       EQU $0200
 VDG_MODE        EQU $F8
 
@@ -57,10 +58,11 @@ EXPL_FRAMES     EQU 18
 Q14_ONE         EQU 16384
 CAMERA_COS      EQU 16352       ; round(sqrt(1-(8/128)^2) * Q14_ONE)
 CAMERA_SIN      EQU 1024        ; (8/128) * Q14_ONE
-COBRA_COS       EQU 16371
-COBRA_SIN       EQU 640
-STATION_COS     EQU 16376
-STATION_SIN     EQU -512
+BOLT_COUNT      EQU 3
+BOLT_VEL        EQU 6           ; position and velocity are wrapping Q8.8
+BOLT_TTL        EQU 12
+BOLT_SIZE       EQU 13
+BOLT_LIFE       EQU 24
 ENERGY_MAX      EQU 32
 REPAIR_MASK     EQU 7
 CAMERA_REPAIR   EQU 2
@@ -81,6 +83,8 @@ SLIDE_LEFT      EQU 4
 SLIDE_RIGHT     EQU 8
 SLIDE_UP        EQU 16
 SLIDE_DOWN      EQU 32
+DISK_SAVE_KEY   EQU 64
+DISK_LOAD_KEY   EQU 128
 
 dp_start        EQU $0200
 jiffy_tick      EQU dp_start
@@ -164,9 +168,8 @@ kills           EQU word_input+2       ; 16-bit tally, preserved through breach
 shield_fwd      EQU kills+2
 shield_aft      EQU shield_fwd+1
 hit_flash       EQU shield_aft+1
-enemy_flash     EQU hit_flash+1
-enemy_side      EQU enemy_flash+1      ; 0 forward, $FF aft
-hull_breach     EQU enemy_side+1
+shield_flash    EQU hit_flash+1       ; signed: forward positive, aft negative
+hull_breach     EQU shield_flash+1
 lock_ptr        EQU hull_breach+1
 lock_depth      EQU lock_ptr+2
 scanner_contacts EQU lock_depth+2
@@ -179,7 +182,23 @@ spark_origin    EQU spark_ptr+2       ; Q5 camera-space explosion origin
 spark_direction EQU spark_origin+6
 spark_head      EQU spark_direction+6
 spark_tail      EQU spark_head+VERT_SIZE
-dp_end          EQU spark_tail+VERT_SIZE
+ship_vel        EQU spark_tail+VERT_SIZE
+aim_yaw         EQU ship_vel+6
+aim_pitch       EQU aim_yaw+2
+aim_forward     EQU aim_pitch+2
+bank_target     EQU aim_forward+2
+bolt_ptr        EQU bank_target+2
+bolt_vector     EQU bolt_ptr+2        ; three Q4 words
+bolt_span       EQU bolt_vector+6
+circle_center   EQU bolt_span+2       ; two signed screen words
+circle_radius   EQU circle_center+4  ; unsigned byte
+circle_x        EQU circle_radius+1
+circle_y        EQU circle_x+1
+circle_error    EQU circle_y+1
+circle_dx       EQU circle_error+2
+circle_clipped  EQU circle_dx+1
+plane_dot_hi    EQU circle_clipped+1  ; high byte of signed 24-bit face sum
+dp_end          EQU plane_dot_hi+1
 
 ext_start       EQU $0300
 camera_matrix   EQU ext_start
@@ -193,4 +212,47 @@ object_relative EQU object_order+N_OBJECTS      ; xyz Q4, before camera rotation
 screen_vertices EQU object_relative+6*N_OBJECTS ; screen xy, status, camera xyz
 face_flags      EQU screen_vertices+16*VERT_SIZE ; up to 16 faces
 transpose_q14   EQU face_flags+16
-ext_end         EQU transpose_q14+MAT_SIZE
+bolts           EQU transpose_q14+MAT_SIZE
+bolts_end       EQU bolts+BOLT_COUNT*BOLT_SIZE
+bolt_camera     EQU bolts_end
+scene_ram_end   EQU bolt_camera+6
+
+cmdr_credits    EQU $0600       ; unsigned 32-bit credits
+cmdr_ship_class EQU cmdr_credits+4
+cmdr_modules    EQU cmdr_ship_class+1
+cmdr_system_id  EQU cmdr_modules+1
+cmdr_cargo      EQU cmdr_system_id+1  ; 16 commodity quantities
+cmdr_reputation EQU cmdr_cargo+16    ; five signed faction standings
+cmdr_end        EQU cmdr_reputation+5
+
+disk_present    EQU cmdr_end
+disk_status     EQU disk_present+1
+cmdr_loaded     EQU disk_status+1
+disk_keys       EQU cmdr_loaded+1
+disk_hull       EQU disk_keys+1
+disk_mesh_size  EQU disk_hull+2
+disk_mesh_sum   EQU disk_mesh_size+2
+disk_mesh_left  EQU disk_mesh_sum+2
+disk_mesh_end   EQU disk_mesh_left+1
+disk_mesh_row   EQU disk_mesh_end+2
+disk_mesh_id    EQU disk_mesh_row+2
+disk_vertices   EQU disk_mesh_id+1
+disk_faces      EQU disk_vertices+1
+disk_edges      EQU disk_faces+1
+disk_command    EQU disk_edges+1
+disk_track      EQU disk_command+1
+disk_sector     EQU disk_track+1
+disk_transfer_buffer EQU disk_sector+1
+disk_head_known EQU disk_transfer_buffer+2
+disk_attempts   EQU disk_head_known+1
+disk_save_location EQU disk_attempts+1
+
+DISK_READBACK   EQU $0900
+DISK_DIRECTORY  EQU $0C00
+DISK_BUFFER     EQU $0D00
+DISK_RAM        EQU $0E00
+disk_ram_end    EQU DISK_RAM+disk_shim_end-disk_shim
+ext_end         EQU disk_ram_end
+OVERLAY_BASE    EQU $4000
+HULL_COUNT      EQU 11
+KRAIT_ID        EQU 2

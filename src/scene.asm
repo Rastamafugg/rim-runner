@@ -13,12 +13,26 @@ scene_init_objects:
         STA     ,U+
         CMPU    #objects+N_OBJECTS*OBJ_SIZE
         BLO     scene_init_objects
+        LDD     disk_hull
+        BEQ     scene_init_heading
+        STD     objects         ; retain the disk-loaded Krait on arena reset
+scene_init_heading:
+        LDX     #objects+OBJ_MATRIX
+        JSR     reverse_heading
+        LDX     #objects+2*OBJ_SIZE+OBJ_MATRIX
+        JSR     reverse_heading
+        LDX     #bolts+BOLT_TTL
+scene_init_bolts:
+        CLR     ,X
+        LEAX    BOLT_SIZE,X
+        CMPX    #bolts_end
+        BLO     scene_init_bolts
         LDD     #0
         STD     <ship_pos
         STD     <ship_pos+2
         STD     <ship_pos+4
         CLR     <hit_flash
-        CLR     <enemy_flash
+        CLR     <shield_flash
         CLR     <laser_timer
         LDA     #SHIELD_MAX
         STA     <shield_fwd
@@ -168,6 +182,7 @@ move_axis:
         JSR     dot3
         ASRA
         RORB
+        STD     <ship_vel-ship_pos,U
         ADDD    ,U
         STD     ,U++
         LEAX    3,X
@@ -327,6 +342,136 @@ project_star_component:
         RORB
         RTS
 
+; Fixed whole-unit world positions and radii. The starfield already
+; calculated the wrapped eye origin and its fractional camera correction.
+celestials:
+        FCB -85,-43,117,20,1    ; planet
+        FCB -116,-28,122,6,0    ; moon
+        FCB 88,48,124,10,2      ; sun
+celestials_end:
+
+celestial_axis MACRO
+        JSR     dot3
+        SUBD    <star_correction+\1
+        ASRA
+        RORB
+        ASRA
+        RORB
+        STD     <project_vec+\1
+        LEAX    3,X
+        ENDM
+
+render_celestials:
+        LDX     #celestials
+celestial_loop:
+        PSHS    X
+        LDD     ,X
+        SUBA    <star_origin
+        SUBB    <star_origin+1
+        STD     <star_relative
+        LDA     2,X
+        SUBA    <star_origin+2
+        STA     <star_relative+2
+        LDY     #star_relative
+        LDX     #camera_matrix_q7
+        celestial_axis 0
+        celestial_axis 2
+        celestial_axis 4
+        JSR     project_point
+        LBCS    celestial_next
+        LDX     ,S
+        LDA     3,X
+        LDB     #32
+        MUL
+        JSR     project_component
+        CMPD    #4
+        BHS     celestial_radius_max
+        LDB     #4
+celestial_radius_max:
+        CMPD    #48
+        BLS     celestial_radius_set
+        LDB     #48
+celestial_radius_set:
+        STB     <circle_radius
+        LDD     <project_xy
+        STD     <circle_center
+        LDD     <project_xy+2
+        STD     <circle_center+2
+        ; Include the flare margin when rejecting offscreen centers.
+        CLRA
+        LDB     <circle_radius
+        ADDD    #8
+        STD     <circle_error
+        ADDD    <circle_center
+        BMI     celestial_next
+        LDD     <circle_center
+        SUBD    <circle_error
+        CMPD    #255
+        BGT     celestial_next
+        LDD     <circle_center+2
+        ADDD    <circle_error
+        BMI     celestial_next
+        LDD     <circle_center+2
+        SUBD    <circle_error
+        CMPD    #VIEW_H-1
+        BGT     celestial_next
+        JSR     draw_circle
+        LDX     ,S
+        LDA     4,X
+        BEQ     celestial_next
+        CMPA    #1
+        BEQ     celestial_equator
+        LBSR    celestial_flares
+        BRA     celestial_next
+
+celestial_equator:
+        CLRA
+        LDB     <circle_radius
+        DECB
+        PSHS    D
+        ADDD    <circle_center
+        STD     <clip_p1
+        LDD     <circle_center
+        SUBD    ,S++
+        STD     <clip_p0
+        CLRA
+        LDB     <circle_radius
+        LSRB
+        LSRB
+        ADDD    <circle_center+2
+        STD     <clip_p0+2
+        STD     <clip_p1+2
+        JSR     clip_draw_line
+celestial_next:
+        PULS    X
+        LEAX    5,X
+        CMPX    #celestials_end
+        LBLO    celestial_loop
+        RTS
+
+celestial_flare MACRO
+        LDD     <circle_center+\1
+        STD     <clip_p0+\1
+        STD     <clip_p1+\1
+        CLRA
+        LDB     <circle_radius
+        ADDD    #8
+        PSHS    D
+        LDD     <circle_center+\2
+        \3     ,S++
+        STD     <clip_p0+\2
+        \4     #5
+        STD     <clip_p1+\2
+        JSR     clip_draw_line
+        ENDM
+
+celestial_flares:
+        celestial_flare 0,2,SUBD,ADDD
+        celestial_flare 0,2,ADDD,SUBD
+        celestial_flare 2,0,SUBD,ADDD
+        celestial_flare 2,0,ADDD,SUBD
+        RTS
+
 ; Cache world-relative and camera-relative positions for this frame.
 update_centers:
         LDX     #objects+OBJ_POS
@@ -349,6 +494,7 @@ center_loop:
 scene_render:
         CLR     <near_clip_count
         JSR     render_stars
+        JSR     render_celestials
         LDD     #1
         STD     object_order
         LDA     #2
@@ -368,6 +514,7 @@ object_draw_loop:
         CMPX    #object_order+N_OBJECTS
         BLO     object_draw_loop
 
+        JSR     render_bolts
         JSR     render_combat_flash
         LDA     <laser_timer
         CMPA    #4
@@ -535,6 +682,12 @@ render_vertex:
 render_face:
         LDD     3,X
         STD     <plane_dot
+        CLRB
+        TSTA
+        BPL     face_sign
+        DECB
+face_sign:
+        STB     <plane_dot_hi
         LDA     ,X
         LDU     <world_camera
         BSR     face_term
@@ -545,7 +698,7 @@ render_face:
         LDU     <world_camera+4
         BSR     face_term
         CLRA
-        TST     <plane_dot
+        TST     <plane_dot_hi
         BPL     face_store
         INCA
 face_store:
@@ -564,6 +717,7 @@ face_term:
         CMPA    #-1
         BEQ     face_unit_subtract
         PSHS    A
+        TSTA
         BPL     face_magnitude
         NEGA
 face_magnitude:
@@ -578,19 +732,29 @@ face_magnitude:
         COMB
         ADDD    #1
 face_add:
+        TSTA
+        BMI     face_add_negative
         ADDD    <plane_dot
         STD     <plane_dot
+        BCC     face_term_done
+        INC     <plane_dot_hi
+        RTS
+face_add_negative:
+        ADDD    <plane_dot
+        STD     <plane_dot
+        BCS     face_term_done
+        DEC     <plane_dot_hi
 face_term_done:
         RTS
 face_unit_add:
         TFR     U,D
         BRA     face_add
 face_unit_subtract:
-        STU     <dot_sum
-        LDD     <plane_dot
-        SUBD    <dot_sum
-        STD     <plane_dot
-        RTS
+        TFR     U,D
+        COMA
+        COMB
+        ADDD    #1
+        BRA     face_add
 
 render_edge:
         LDX     <edge_ptr

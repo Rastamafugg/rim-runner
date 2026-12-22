@@ -61,4 +61,5 @@ flight_keys:
         FCB $FB,$08,YAW_LEFT,$FE,$08,YAW_RIGHT      ; Z, X
         FCB $FB,$02,SLIDE_LEFT,$EF,$02,SLIDE_RIGHT  ; J, L
         FCB $FD,$02,SLIDE_UP,$F7,$02,SLIDE_DOWN     ; I, K
+        FCB $BF,$04,DISK_SAVE_KEY,$BF,$02,DISK_LOAD_KEY ; V, N
         FCB 0

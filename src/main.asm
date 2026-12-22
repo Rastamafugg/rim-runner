@@ -16,6 +16,7 @@ clear_ram:
         STD     <front_buf
         LDD     #FB1
         STD     <back_buf
+        JSR     disk_init
         JSR     scene_init
         JSR     cockpit_init
         JSR     init_video
@@ -24,6 +25,7 @@ clear_ram:
 
 main_loop:
         JSR     input_scan
+        JSR     disk_input
         JSR     scene_update
         JSR     clear_viewport
         JSR     scene_render
@@ -65,6 +67,7 @@ init_hardware:
         INCLUDE "draw.asm"
         INCLUDE "input.asm"
         INCLUDE "sound.asm"
+        INCLUDE "disk.asm"
         INCLUDE "math3d.asm"
         INCLUDE "scene.asm"
         INCLUDE "models.asm"

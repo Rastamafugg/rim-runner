@@ -63,6 +63,8 @@ $vertexSize = Get-SymbolValue 'VERT_SIZE'
 $vertexBase = Get-SymbolValue 'screen_vertices'
 $faceBase = Get-SymbolValue 'face_flags'
 $hudSize = (Get-SymbolValue 'cockpit_bitmap_end') - (Get-SymbolValue 'cockpit_bitmap')
+$diskRam = Get-SymbolValue 'DISK_RAM'
+$diskRamEnd = Get-SymbolValue 'disk_ram_end'
 $rawPath = Join-Path $buildDir 'rimrunner.raw'
 $raw = [IO.File]::ReadAllBytes($rawPath)
 
@@ -75,6 +77,9 @@ if ($dpStart -ne 0x0200 -or $dpEnd -le $dpStart -or $dpEnd -gt 0x0300 -or
 }
 if ($extendedStart -ne 0x0300 -or $extendedEnd -le $extendedStart -or $extendedEnd -ge 0x1000) {
     throw 'Extended RAM exceeds the space before FB0.'
+}
+if ($diskRam -ne 0x0E00 -or $diskRamEnd -le $diskRam -or $diskRamEnd -ne $extendedEnd) {
+    throw 'The copied disk trampoline exceeds its assigned RAM range.'
 }
 if ($objectCount -ne 3 -or $initialSize -ne $objectCount * $objectSize -or
     $objectBase -lt $extendedStart -or $objectEnd - $objectBase -ne $initialSize -or
@@ -100,6 +105,12 @@ foreach ($extension in @('rom', 'ccc')) {
     [IO.File]::WriteAllBytes((Join-Path $buildDir "rimrunner.$extension"), $rom)
 }
 Remove-Item -LiteralPath $rawPath
+
+$diskPath = Join-Path $buildDir 'rimrunner.dsk'
+& python -B (Join-Path $projectRoot 'tools/build_disk.py') $diskPath
+if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $diskPath).Length -ne 161280) {
+    throw 'Disk image generation failed.'
+}
 
 Write-Output ('lwasm 4.24 assembled {0} bytes with zero warnings. Both cartridge images are {1} bytes.' -f $raw.Length, $rom.Length)
 Write-Output ('Entry ${0:X4}, ROM end ${1:X4}, DP end ${2:X4}, extended RAM end ${3:X4} (ends exclusive).' -f $entry, $romEnd, $dpEnd, $extendedEnd)

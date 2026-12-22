@@ -1,18 +1,3 @@
-; Signed s8*s8 -> s16. Correct the high byte of the unsigned product.
-mul_s8:
-        PSHS    D
-        MUL
-        TST     ,S
-        BPL     mul_s8_b
-        SUBA    1,S
-mul_s8_b:
-        TST     1,S
-        BPL     mul_s8_done
-        SUBA    ,S
-mul_s8_done:
-        LEAS    2,S
-        RTS
-
 ; Signed D times unsigned mul_hi. Return the upper word in D, low byte
 ; in mul_lo. The low-byte partial is unsigned; the high partial is signed.
 mul_word_u8:
@@ -32,21 +17,31 @@ mul_word_merge:
         ADCA    #0
         RTS
 
+; Correct the high byte of the unsigned product for signed operands.
+; Read the two original operands in place instead of saving them on S.
+dot_byte MACRO
+        LDA     \1,X
+        LDB     \1,Y
+        MUL
+        TST     \1,X
+        BPL     \2_y
+        SUBA    \1,Y
+\2_y:
+        TST     \1,Y
+        BPL     \2_done
+        SUBA    \1,X
+\2_done:
+        ENDM
+
 ; Dot of three signed bytes at X,Y. A unit Q1.7 row gives |dot| < 28400
 ; for a signed-byte vector. X and Y are preserved.
 dot3:
-        LDA     ,X
-        LDB     ,Y
-        BSR     mul_s8
+        dot_byte 0,dot_x
         STD     <dot_sum
-        LDA     1,X
-        LDB     1,Y
-        BSR     mul_s8
+        dot_byte 1,dot_y
         ADDD    <dot_sum
         STD     <dot_sum
-        LDA     2,X
-        LDB     2,Y
-        BSR     mul_s8
+        dot_byte 2,dot_z
         ADDD    <dot_sum
         RTS
 
@@ -140,14 +135,14 @@ multiply_q14_store:
         STD     <wide_product
         RTS
 
-wide_start:
+wide_seed MACRO
         LDD     <wide_product
         STD     <wide_sum
         LDD     <wide_product+2
         STD     <wide_sum+2
-        RTS
+        ENDM
 
-wide_add:
+wide_accumulate MACRO
         LDD     <wide_product+2
         ADDD    <wide_sum+2
         STD     <wide_sum+2
@@ -155,6 +150,14 @@ wide_add:
         ADCB    <wide_sum+1
         ADCA    <wide_sum
         STD     <wide_sum
+        ENDM
+
+wide_start:
+        wide_seed
+        RTS
+
+wide_add:
+        wide_accumulate
         RTS
 
 wide_subtract:
@@ -225,12 +228,12 @@ rotate_component:
 ; Dot two Q1.14 rows at X and Y, preserving both base pointers.
 dot_q14:
         q14_pair 0,0,Y
-        LBSR    wide_start
+        wide_seed
         q14_pair 2,2,Y
-        LBSR    wide_add
+        wide_accumulate
         q14_pair 4,4,Y
-        LBSR    wide_add
-        LBRA    round_q14_sum
+        wide_accumulate
+        JMP     round_q14_sum
 
 ; Transpose the nine words at X into Y, preserving both pointers.
 transpose_words:
@@ -582,23 +585,7 @@ edge_crossing:
         STD     <clip_span
         LDD     #NEAR_Z*32
         SUBD    VERT_CAM+4,Y
-        CLR     <near_fraction
-        LDX     #8
-near_divide:
-        ASLB
-        ROLA
-        CMPD    <clip_span
-        BLO     near_clear_bit
-        SUBD    <clip_span
-        ORCC    #1
-        BRA     near_next_bit
-near_clear_bit:
-        ANDCC   #$FE
-near_next_bit:
-        ROL     <near_fraction
-        LEAX    -1,X
-        BNE     near_divide
-        LDA     <near_fraction
+        BSR     fraction_q8
         STA     <mul_hi
         LDD     VERT_CAM,U
         SUBD    VERT_CAM,Y
@@ -620,9 +607,30 @@ near_next_bit:
         STD     <clip_p0
         LDD     <project_xy+2
         STD     <clip_p0+2
-        BRA     edge_clip_front
+        LBRA    edge_clip_front
 edge_same_point:
         TFR     U,Y
-        BRA     edge_screen_clip
+        LBRA    edge_screen_clip
 projected_edge_done:
+        RTS
+
+; Unsigned fraction in A. D is less than clip_span, both below $8000.
+fraction_q8:
+        CLR     <near_fraction
+        LDX     #8
+near_divide:
+        ASLB
+        ROLA
+        CMPD    <clip_span
+        BLO     near_clear_bit
+        SUBD    <clip_span
+        ORCC    #1
+        BRA     near_next_bit
+near_clear_bit:
+        ANDCC   #$FE
+near_next_bit:
+        ROL     <near_fraction
+        LEAX    -1,X
+        BNE     near_divide
+        LDA     <near_fraction
         RTS

@@ -1,21 +1,19 @@
 """Regenerate the ROM lookup, cockpit bitmap, and convex mesh data."""
 
 from itertools import combinations
+import json
 from math import cos, gcd, pi, sin
 from pathlib import Path
 from random import Random
 
-SRC = Path(__file__).resolve().parents[1] / "src"
+TOOLS = Path(__file__).resolve().parent
+SRC = TOOLS.parent / "src"
 Q14_ONE = 1 << 14
 NEAR_Z = 12
-COBRA_VERTICES = [
-    (-24, 0, -12), (24, 0, -12), (-8, 0, 20), (8, 0, 20),
-    (-12, 8, -12), (12, 8, -12), (0, -6, -12),
-]
-VIPER_VERTICES = [
-    (-14, 0, -10), (14, 0, -10), (-3, 0, 22), (3, 0, 22),
-    (0, 7, -10), (0, -4, -10),
-]
+SHIPS = json.loads((TOOLS / "ships.json").read_text(encoding="utf-8"))
+COBRA_VERTICES = [tuple(vertex) for vertex in SHIPS["cobra"]["vertices"]]
+VIPER_VERTICES = [tuple(vertex) for vertex in SHIPS["viper"]["vertices"]]
+ROM_MESH_ORDER = ("cobra", "coriolis", "viper")
 ARENA = (
     ("cobra", (-6, 0, 74), (-18, 24, -10), "HOSTILE", 2, 23),
     ("station", (-60, 20, 108), (29, -32, 13), "STATION", 0, 0),
@@ -45,7 +43,18 @@ def dot(a, b):
     return sum(x * y for x, y in zip(a, b))
 
 
-def mesh(label, vertices):
+def mesh_records(label, vertices):
+    if not 4 <= len(vertices) <= 16:
+        raise ValueError(f"{label}: expected 4–16 vertices")
+    if any(len(v) != 3 or any(type(n) is not int or not -30 <= n <= 30 for n in v)
+           for v in vertices):
+        raise ValueError(f"{label}: coordinates must be integers in [-30, 30]")
+    vertices = [tuple(vertex) for vertex in vertices]
+    if len(set(vertices)) != len(vertices):
+        raise ValueError(f"{label}: duplicate vertices")
+    if any(dot(v, v) > 32**2 for v in vertices):
+        raise ValueError(f"{label}: radius exceeds 32")
+
     planes = set()
     for a, b, c in combinations(vertices, 3):
         normal = cross(subtract(b, a), subtract(c, a))
@@ -61,6 +70,20 @@ def mesh(label, vertices):
             planes.add((*(-n for n in normal), -distance))
 
     planes = sorted(planes)
+    if not 4 <= len(planes) <= 16:
+        raise ValueError(f"{label}: expected 4–16 supporting faces, found {len(planes)}")
+    if any(not -127 <= n <= 127 for *normal, _ in planes for n in normal):
+        raise ValueError(f"{label}: exact face normal exceeds signed 8-bit range")
+    if any(not -32768 <= plane[3] <= 32767 for plane in planes):
+        raise ValueError(f"{label}: plane distance exceeds signed 16-bit range")
+
+    # Every listed point must be a corner, rather than lying inside a face,
+    # edge, or the volume. At a corner the incident normals span three axes.
+    for vertex in vertices:
+        normals = [p[:3] for p in planes if dot(p[:3], vertex) == p[3]]
+        if not any(dot(cross(a, b), c) for a, b, c in combinations(normals, 3)):
+            raise ValueError(f"{label}: {vertex} is not a hull corner")
+
     edges = []
     for i, j in combinations(range(len(vertices)), 2):
         incident = [
@@ -70,9 +93,13 @@ def mesh(label, vertices):
         if len(incident) == 2:
             edges.append((i * VERT_SIZE, j * VERT_SIZE, *incident))
 
-    assert all(-127 <= n <= 127 for *normal, _ in planes for n in normal), planes
-    assert len(vertices) <= 16 and len(planes) <= 16
-    assert len(vertices) - len(edges) + len(planes) == 2
+    if len(vertices) - len(edges) + len(planes) != 2:
+        raise ValueError(f"{label}: V - E + F must equal 2")
+    return vertices, planes, edges
+
+
+def mesh(label, vertices):
+    vertices, planes, edges = mesh_records(label, vertices)
     plane_text = "".join(
         records([normal]) + records([(distance,)], "FDB")
         for *normal, distance in planes
@@ -103,10 +130,7 @@ def matrix(pitch, yaw, roll):
     ]
 
 
-def make_models():
-    ring = [(-9, -23), (9, -23), (23, -9), (23, 9),
-            (9, 23), (-9, 23), (-23, 9), (-23, -9)]
-    station = [(x, y, z) for z in (-11, 11) for x, y in ring]
+def make_models(meshes):
     stars = Random(6809)
     # Alternate depths to seed the first view; the remaining points fill
     # the rest of the wraparound volume for maneuvers away from spawn.
@@ -128,9 +152,26 @@ def make_models():
         data += records([tuple(axis * 256 for axis in position), (0, 0, 0)], "FDB")
         data += records([(flags, hp, cooldown, 0, 0)])
     data += "initial_objects_end:\n\n"
-    data += mesh("cobra_mesh", COBRA_VERTICES) + "\n" + mesh("station_mesh", station)
-    data += "\n" + mesh("viper_mesh", VIPER_VERTICES)
+    data += "\n".join(meshes[ship_id] for ship_id in ROM_MESH_ORDER)
     (SRC / "models.asm").write_text(data, encoding="ascii")
+
+
+def update_editor_catalog():
+    editor = TOOLS / "ship_editor.html"
+    source = editor.read_text(encoding="utf-8")
+    opening = '<script id="starter-catalog" type="application/json">\n'
+    head, marker, tail = source.partition(opening)
+    _, closing, rest = tail.partition("\n</script>")
+    if not marker or not closing:
+        raise ValueError("ship_editor.html: missing embedded starter catalog")
+    entries = [
+        "  " + json.dumps(ship_id) + ": " + json.dumps(ship, ensure_ascii=True)
+        for ship_id, ship in SHIPS.items()
+    ]
+    catalog = ("{\n" + ",\n".join(entries) + "\n}").replace("<", "\\u003c")
+    updated = head + marker + catalog + closing + rest
+    if updated != source:
+        editor.write_text(updated, encoding="utf-8")
 
 
 FONT = {
@@ -245,5 +286,8 @@ def make_tables():
 
 
 if __name__ == "__main__":
-    make_models()
+    meshes = {ship_id: mesh(ship["label"], ship["vertices"]) for ship_id, ship in SHIPS.items()}
+    make_models(meshes)
     make_tables()
+    update_editor_catalog()
+    print(f"Validated {len(meshes)} hulls; generated Phase 2 assets and embedded the editor catalog.")
