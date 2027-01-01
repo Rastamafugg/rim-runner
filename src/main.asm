@@ -30,14 +30,28 @@ clear_ram:
         ENDC
         JSR     disk_init
         JSR     scene_init
+        IF TARGET_COCO3
+        JSR     docked_boot
+        ENDC
         JSR     init_video
         JSR     install_irq
         ANDCC   #$EF
 
 main_loop:
+        IF TARGET_COCO3
+        TST     docked_mode
+        BEQ     main_flight
+        JSR     docked_dispatch
+        BRA     main_loop
+main_flight:
+        ENDC
         JSR     input_scan
         JSR     disk_input
         JSR     scene_update
+        IF TARGET_COCO3
+        TST     docked_mode
+        BNE     main_loop
+        ENDC
         JSR     clear_viewport
         IF TARGET_COCO3
         JSR     scene_render
@@ -87,6 +101,7 @@ init_hardware:
 
         IF TARGET_COCO3
         INCLUDE "platform_coco3.asm"
+        INCLUDE "docked_engine.asm"
         ELSE
         INCLUDE "platform_coco2.asm"
         ENDC
@@ -108,5 +123,6 @@ init_hardware:
 rom_end:
         IF TARGET_COCO3
         INCLUDE "bank1.asm"
+        INCLUDE "bank2.asm"
         ENDC
         END entry

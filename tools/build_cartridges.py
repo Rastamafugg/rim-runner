@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from struct import pack_into
 from tempfile import TemporaryDirectory
 
 
@@ -152,11 +153,17 @@ def finish_cartridge(output):
         bank1_start, bank1_end, bank1_image = map(symbol, ("bank1_start", "bank1_end", "bank1_image"))
         ram_start, ram_end = map(symbol, ("bank1_ram_start", "bank1_ram_end"))
         bank1_size = bank1_end - bank1_start
+        bank2_start, bank2_end = map(symbol, ("bank2_start", "bank2_end"))
+        bank2_size = bank2_end - bank2_start
         # GIME maps constant RAM for the whole $FE00 page during gameplay.
         require(rom_end <= 0xFE00 and bank1_start == CARTRIDGE_BASE
                 and bank1_start < bank1_image < bank1_end <= 0xFE00
-                and len(raw) == bank0_size + bank1_size,
+                and bank2_start == CARTRIDGE_BASE
+                and bank2_start < bank2_end <= 0xFE00
+                and len(raw) == bank0_size + bank1_size + bank2_size,
                 "CoCo 3 bank lengths are inconsistent or overlap the GIME vector page.")
+        require(0x1000 <= symbol("DOCK_STATE") < symbol("dock_ram_end") <= symbol("UNDO_BASE"),
+                "Docked state must fit below CoCo 3 undo RAM.")
         require(0x2000 == ram_start < ram_end <= 0x4000
                 and bank1_end - bank1_image == ram_end - ram_start,
                 "The Bank 1 RAM image must fit below the disk overlay.")
@@ -214,7 +221,8 @@ def finish_cartridge(output):
                 "The staging buffer overlaps the undo pages.")
 
     if banked:
-        banks = raw[:bank0_size], raw[bank0_size:], b"", b""
+        bank2_offset = bank0_size + bank1_size
+        banks = raw[:bank0_size], raw[bank0_size:bank2_offset], raw[bank2_offset:], b""
         rom = b"".join(bank.ljust(BANK_SIZE, b"\xff") for bank in banks)
         for index, bank in enumerate(banks):
             print(f"Bank {index}: {len(bank)} used, {BANK_SIZE - len(bank)} free bytes.")
@@ -228,6 +236,32 @@ def finish_cartridge(output):
     print(f"Entry ${entry:04X}, ROM end ${rom_end:04X}, DP end ${dp_end:04X}, extended RAM end ${ext_end:04X} (ends exclusive).")
     print(f"Jiffy tick ${tick:04X}, presented frames ${frames:04X}, FB0 ${fb0:04X}, FB1 ${fb1:04X}.")
     print(f"Objects ${objects:04X}, kills ${kills:04X}, FWD shield ${shield_fwd:04X}, AFT shield ${shield_aft:04X}.")
+
+
+def build_docked_overlays(project, build, symbols):
+    prefixes = ("dock_", "cmdr_", "gal_", "trade_", "market_", "contract_", "label_", "name_")
+    exports = {"wait_frame", "poll_input", "draw_text", "draw_u8_dec", "draw_u16_dec",
+               "draw_s8_dec", "galaxy_state", "hull_names", "faction_names", "economy_names"}
+    services = ("wait_frame", "poll_input", "draw_text", "dock_query", "dock_mutate")
+    symbols = {**symbols, **{name: symbols["dock_services"] + 3 * index
+                            for index, name in enumerate(services)}}
+    imports = ["        PRAGMA autobranchlength", "        SETDP $02"]
+    imports.extend(f"{name} EQU ${value:04X}" for name, value in sorted(symbols.items())
+                   if name in exports or name.startswith(prefixes))
+    overlays = []
+    with TemporaryDirectory() as temp:
+        Path(temp, "docked_imports.asm").write_text("\n".join(imports) + "\n")
+        for app_id, app in enumerate(("market", "shipyd", "galaxy", "war")):
+            output = build / f"{app.upper()}.OVL"
+            assemble(project, f"ovl_{app}.asm", [f"-I{temp}", f"--output={output}"])
+            image = bytearray(output.read_bytes())
+            if image[:6] != b"RRO1" + bytes((app_id, 1)) or not 16 < len(image) <= 18 * 256:
+                sys.exit(f"Invalid {app} overlay size or signature.")
+            pack_into(">H", image, 12, sum(image[16:]) & 0xFFFF)
+            output.write_bytes(image)
+            overlays.append(output)
+            print(f"{output.name}: {len(image)} bytes")
+    return overlays
 
 
 def main():
@@ -260,12 +294,14 @@ def main():
                     shutil.copyfile(output.with_suffix(f".{extension}"), build / f"rimrunner.{extension}")
     build_event_runner(project, build, platforms)
     build_far_fleet(project, build, platforms["coco2"], "coco2" in targets)
+    overlays = build_docked_overlays(project, build, platforms["coco3"])
 
     disk = build / "rimrunner.dsk"
     subprocess.run([sys.executable, "-B", str(project / "tools/build_disk.py"), str(disk),
                     "--event-runner", str(build / "scenario_events.bin"),
                     "--far-boot", str(build / "far_boot.bin"),
-                    "--far-overlay", str(build / "far_fleet.bin")], check=True)
+                    "--far-overlay", str(build / "far_fleet.bin"),
+                    "--docked", *map(str, overlays)], check=True)
     if disk.stat().st_size != 161280:
         sys.exit("Disk image generation failed.")
 

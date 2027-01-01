@@ -1,0 +1,102 @@
+DOCK_OVERLAY    EQU $4000
+DOCK_DIRECTORY  EQU $0701
+DOCK_SAVE_0     EQU $2001
+DOCK_SAVE_1     EQU $2101
+DOCK_STAGE_0    EQU $4000
+DOCK_STAGE_1    EQU $4400
+DOCK_STATE      EQU $1000
+cmdr_seed       EQU DOCK_STATE
+cmdr_last_dock  EQU DOCK_STATE+9
+cmdr_fuel       EQU DOCK_STATE+11
+cmdr_weapons    EQU DOCK_STATE+12
+cmdr_missiles   EQU DOCK_STATE+14
+cmdr_hull       EQU cmdr_ship_class
+cmdr_integrity  EQU DOCK_STATE+15
+cmdr_scan       EQU DOCK_STATE+18
+cmdr_bounty     EQU DOCK_STATE+41
+market_system   EQU DOCK_STATE+54
+market_day      EQU DOCK_STATE+55
+contract_type   EQU DOCK_STATE+57
+contract_owner  EQU DOCK_STATE+58
+contract_target EQU DOCK_STATE+59
+war_pairs       EQU DOCK_STATE+60
+market_stock    EQU DOCK_STATE+78
+contract_good   EQU DOCK_STATE+94
+contract_qty    EQU DOCK_STATE+95
+contract_due    EQU DOCK_STATE+96
+contract_pay    EQU DOCK_STATE+98
+galaxy_state    EQU DOCK_STATE+128
+cmdr_system     EQU cmdr_system_id
+docked_available EQU $1180
+docked_mode     EQU $1181
+active_overlay  EQU $1182       ; 0 lobby, 1-4 loaded application
+dock_error      EQU $1183
+dock_key_latch  EQU $1184
+dock_action     EQU $1185
+dock_target     EQU $1186
+dock_cost       EQU $1187
+dock_cursor     EQU $1188
+dock_color      EQU $1189       ; 1 cyan, 2 red-orange, 3 white
+dock_row        EQU $1193
+dock_choice     EQU $118B
+dock_key        EQU $118C
+dock_arg        EQU $118D
+dock_text_x     EQU $1190
+dock_glyph      EQU $1191
+dock_pixel      EQU $1192
+dock_digits     EQU $1194       ; ten digits and terminator
+dock_number     EQU $11C8       ; four-byte decimal conversion input
+dock_status     EQU $11A2
+dock_item       EQU $11A3
+dock_index      EQU $11A4
+dock_local      EQU $11A5
+dock_economy    EQU $11A6
+dock_tech       EQU $11A7
+dock_quote      EQU $11A8       ; id, law, stock, buy word, sell word
+dock_stock_open EQU $11AF
+dock_jitter     EQU $11B0
+dock_bias       EQU $11B2
+dock_demand     EQU $11B4
+dock_trade      EQU $11B6
+dock_total      EQU $11B8
+dock_qty        EQU $11BC
+dock_saved_qty  EQU $11BD
+dock_operation  EQU $11BE
+dock_iter       EQU $11BF
+dock_name       EQU $11C0
+dock_generation EQU $11CC
+dock_valid      EQU $11CE
+dock_bank       EQU $11CF
+dock_sector     EQU $11D0
+dock_stage      EQU $11D2
+dock_app_bytes  EQU $11D4
+dock_zero_end   EQU $11D6
+dock_hash       EQU $11D8
+dock_hash_low   EQU $11DA
+dock_geo_id     EQU $11DB
+dock_geo_xy     EQU $11DC
+dock_geo_other  EQU $11DE
+dock_distance   EQU $11E0
+dock_sim_id     EQU $11E1
+dock_sim_pair   EQU $11E2
+dock_front      EQU $11E3
+dock_best       EQU $11E4
+dock_owner      EQU $11E5
+dock_challenger EQU $11E6
+dock_neighbor   EQU $11E7
+dock_adjacent   EQU $11E8       ; four bytes
+dock_ports      EQU $11EC       ; four bytes
+dock_borders    EQU $11F0       ; six bytes
+dock_fronts     EQU $11F6       ; six bytes
+dock_sim_flags  EQU $11FC
+dock_prev_day   EQU $11FE
+dock_probe_error EQU $1200
+dock_denied     EQU $1201
+dock_pending_app EQU $1202
+dock_scan_owner EQU $1203
+dock_scan_flags EQU $1204
+dock_scan_permit EQU $1205
+dock_spawn0     EQU $1206
+dock_spawn1     EQU $1207
+dock_ram_end    EQU $1208
+cmdr_criminal   EQU DOCK_STATE+53

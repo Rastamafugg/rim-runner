@@ -465,6 +465,10 @@ disk_vertex_invalid:
         IF HOT_PASS
 ; Trigger on the key-down transition. The main loop has drained any pending swap.
 disk_input:
+        IF TARGET_COCO3
+        TST     docked_available
+        BNE     disk_input_done
+        ENDC
         LDA     <keys_extra
         ANDA    #DISK_SAVE_KEY+DISK_LOAD_KEY
         LDB     disk_keys
@@ -478,6 +482,9 @@ disk_input:
         LBNE    disk_load_cmdr
         ELSE
         BNE     disk_load_cmdr
+        ENDC
+        IF TARGET_COCO3
+disk_input_done:
         ENDC
         RTS
 

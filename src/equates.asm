@@ -436,6 +436,8 @@ disk_ram_end    EQU DISK_RAM+disk_shim_end-disk_shim
         IF TARGET_COCO3
 call_bank1      EQU disk_ram_end
 map_video_page  EQU call_bank1+bank_map_video_page-bank_switch
+call_docked     EQU call_bank1+bank_call_docked-bank_switch
+call_engine     EQU call_bank1+bank_call_engine-bank_switch
 constellation_end EQU call_bank1+bank_switch_end-bank_switch
 constellation_cache EQU constellation_end+2 ; packed screen XY for 24 stars
 ext_end         EQU constellation_cache+2*24
@@ -520,6 +522,7 @@ part_capture    EQU part_cache+2
 part_cache_hit  EQU part_capture+2
 part_cache_key  EQU part_cache_hit+1
 PART_KEY_SIZE   EQU MAT_SIZE+6+2+4
+        INCLUDE "docked_ram.asm"
         IFGT part_cache_key+PART_KEY_SIZE-SCENARIO_BUFFER
         ERROR Track 2 state overlaps the scenario sector.
         ENDC

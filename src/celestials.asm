@@ -716,6 +716,9 @@ clock_add_minute:
         INC     game_day
 clock_store_minute:
         STD     game_minute
+        IF TARGET_COCO3
+        JSR     dock_sync_clock
+        ENDC
         RTS
 
         ENDC

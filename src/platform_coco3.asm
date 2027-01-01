@@ -65,6 +65,23 @@ bank_map_video_page:
         INCB
         STD     GIME_MMU+4
         RTS
+; X points into Bank 2. Bank 0 and its IRQ handler are restored on return.
+bank_call_docked:
+        PSHS    CC
+        ORCC    #$50
+        LDA     #2
+        STA     GMC_BANK
+        JSR     ,X
+        CLR     GMC_BANK
+        PULS    CC,PC
+; Called from Bank 2 with Y pointing to a Bank 0 or RAM routine.
+bank_call_engine:
+        CLR     GMC_BANK
+        JSR     ,Y
+        PSHS    D,CC
+        LDA     #2
+        STA     GMC_BANK
+        PULS    CC,D,PC
 bank_switch_end:
 
 cockpit_init:

@@ -31,7 +31,7 @@ rrm3_read_size:
         STD     disk_mesh_sum
         LDD     DISK_DIRECTORY+20
         LDX     #OVERLAY_BASE
-        JSR     disk_read_run
+        JSR     dock_rrm3_read_run
         BCS     rrm3_read_legacy
         LDA     #HULL_COUNT_RRM3
         STA     disk_pack_count

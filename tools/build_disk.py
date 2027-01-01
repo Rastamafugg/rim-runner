@@ -115,7 +115,7 @@ def inactive_scenario():
     return data
 
 
-def build_disk(path, event_runner=None, far_boot=None, far_overlay=None):
+def build_disk(path, event_runner=None, far_boot=None, far_overlay=None, *, docked=None):
     image = bytearray(TRACKS * SECTORS_PER_TRACK * SECTOR_SIZE)
 
     def put(track, sector, data):
@@ -167,6 +167,17 @@ def build_disk(path, event_runner=None, far_boot=None, far_overlay=None):
         payload = event_runner.ljust(capacity, b"\0")
         checksum = (sum(payload) & 0xFFFF) ^ 0x4500
         put(SCENARIO_TRACK, EVENT_SECTOR, payload + pack(">H", checksum))
+    if docked is not None:
+        if len(docked) != 4:
+            raise ValueError("The dock directory requires four overlays")
+        directory = bytearray(b"RRD1\x01\x04\x00\x00")
+        for app_id, (track, overlay) in enumerate(zip((8, 10, 12, 14), docked)):
+            sectors = (len(overlay) + SECTOR_SIZE - 1) // SECTOR_SIZE
+            if not 1 <= sectors <= SECTORS_PER_TRACK or overlay[:6] != b"RRO1" + bytes((app_id, 1)):
+                raise ValueError("Invalid RRO1 overlay")
+            directory += pack(">BBH", track, sectors, len(overlay))
+            put(track, 1, overlay)
+        put(7, 1, directory)
     put(SAVE_TRACK, SAVE_SECTOR, starter_save())
     path.write_bytes(image)
     print(f"Wrote {path.name} ({len(image)} bytes), 11 legacy hulls ({len(meshes)} bytes), "
@@ -179,6 +190,8 @@ if __name__ == "__main__":
     parser.add_argument("--event-runner", type=Path)
     parser.add_argument("--far-boot", type=Path)
     parser.add_argument("--far-overlay", type=Path)
+    parser.add_argument("--docked", nargs=4, type=Path)
     args = parser.parse_args()
     build_disk(args.output, *(path.read_bytes() if path else None
-                              for path in (args.event_runner, args.far_boot, args.far_overlay)))
+                              for path in (args.event_runner, args.far_boot, args.far_overlay)),
+               docked=[path.read_bytes() for path in args.docked] if args.docked else None)

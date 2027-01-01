@@ -56,7 +56,7 @@ Step 5 uses a 161,280-byte raw JVC image with 35 tracks, one side, 18 sectors pe
 | 1 | 2–8 | `RRM2` mesh pack with 11 hulls, 1,643 bytes in seven sectors, zero-padded in the final sector. |
 | 34 | 1 | One 256-byte Commander record. |
 
-The planned docked applications use a Disk Extended Color BASIC (DECB) filesystem on the same geometry. Track 17 contains the granule allocation table in sector 2 and the directory in sectors 3–11. The remaining tracks hold 68 granules of nine sectors each. Granule `g` starts at track `g / 2` (skip track 17), sector 1 for even `g` and 10 for odd `g`. Follow the directory entry's first granule through the allocation table. A terminal `$C1–$C9` gives the number of sectors in the final granule. The directory gives the byte count in the final sector. Validate bounds, loops and lengths before exposing the file. Disk file fields and in-game multi-byte fields are big-endian.
+The CoCo 3 docked applications use a fixed-sector `RRD1` directory at track 7, sector 1. Four bytes of magic precede version 1, entry count 4, and two reserved bytes. Each entry is `track:u8, sectors:u8, image_size:u16`, in Market, Shipyard, Galaxy, War order. Their respective start tracks are 8, 10, 12, and 14, all at sector 1. Tracks 32 and 33 each hold one save bank in sectors 1–4. The legacy `RIM1` directory, mesh tracks, and track 34 sector 1 remain compatible with the CoCo 2. All multi-byte fields are big-endian.
 
 | File | Purpose |
 |---|---|
@@ -226,9 +226,9 @@ The prototype stores `CMDR.SAV` in track 34, sector 1. It loads on boot. During 
 
 Earlier version 1 saves have zeros in both clock fields and load as day 0 at 00:00. The current record remains 256 bytes.
 
-### Planned two-bank format
+### CoCo 3 two-bank format
 
-The full-game `CMDR.SAV` will contain two 1,024-byte banks at offsets 0 and 1024. Each bank starts with a 16-byte header containing four ASCII bytes `RRS1`, version byte (1), system count byte (64 or 128), generation word, payload length word (640), checksum word and four zero bytes. Use CRC-16/CCITT-FALSE (polynomial `$1021`, initial `$FFFF`, no reflection or final XOR) over all 1,024 bytes with checksum bytes 10–11 treated as zero. The CRC check value for ASCII `123456789` is `$29B1`. The 640-byte payload has a 128-byte commander section followed by the 512-byte system area. Zero unused system records, reserved fields and bank padding.
+The CoCo 3 `CMDR.SAV` has two 1,024-byte banks at logical offsets 0 and 1024. Each bank starts with a 16-byte header containing four ASCII bytes `RRS1`, version byte (1), system count byte (64), generation word, payload length word (640), checksum word and four zero bytes. Use CRC-16/CCITT-FALSE (polynomial `$1021`, initial `$FFFF`, no reflection or final XOR) over all 1,024 bytes with checksum bytes 10–11 treated as zero. The CRC check value for ASCII `123456789` is `$29B1`. The 640-byte payload has a 128-byte commander section followed by the 512-byte system area. The 64-system build uses the first 256 bytes of the system area. Unused system records, reserved fields and bank padding are zero.
 
 | Payload offset | Fields |
 |---|---|

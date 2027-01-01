@@ -79,6 +79,15 @@ dock_speed_y:
         CMPD    #DOCK_INNER_Z*256
         LBLE    collision_bounce
 dock_ship:
+        IF TARGET_COCO3
+        TST     docked_available
+        BEQ     dock_legacy
+        TST     scenario_active
+        BNE     dock_legacy
+        JSR     dock_request
+        LBCS    collision_bounce
+dock_legacy:
+        ENDC
         LDD     dock_count
         ADDD    #1
         STD     dock_count
