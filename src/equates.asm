@@ -25,12 +25,26 @@ NMI_HOOK        EQU $0109
 STACK_TOP       EQU $0200
 VDG_MODE        EQU $F8
 
+        IF TARGET_COCO3
+; Page IDs are GIME vertical offsets (physical byte address divided by 8).
+; On 128 KiB these blocks alias $00-$03, away from game RAM at $08-$0B.
+FB0             EQU $C000       ; physical blocks $30-$31
+FB1             EQU $C800       ; physical blocks $32-$33
+FB_WINDOW       EQU $8000
+FB_STRIDE       EQU 64
+COLOR_CYAN      EQU $55
+COLOR_ORANGE    EQU $AA
+COLOR_WHITE     EQU $FF
+        ELSE
 FB0             EQU $1000
 FB1             EQU $2800
+FB_STRIDE       EQU 32
+        ENDC
+HUD_BYTE_SCALE  EQU FB_STRIDE/32
 FB_H            EQU 192
-FB_SIZE         EQU FB_H*32
+FB_SIZE         EQU FB_H*FB_STRIDE
 VIEW_H          EQU 144
-VIEW_SIZE       EQU VIEW_H*32
+VIEW_SIZE       EQU VIEW_H*FB_STRIDE
 CX              EQU 128
 CY              EQU 72
 NEAR_Z          EQU 12
@@ -170,7 +184,12 @@ ram_32k         EQU view_size_mode+1
 frustum_inside  EQU ram_32k+1
 UNDO_MAX        EQU 36
 UNDO_PTS        EQU 48
+        IF TARGET_COCO3
+draw_color      EQU line_count ; repeated 2-bit color, zero during undo replay
+UNDO_BASE       EQU $1800
+        ELSE
 UNDO_BASE       EQU $5200 ; after all 17 permitted overlay sectors
+        ENDC
 UNDO_POINTS     EQU 2+4*UNDO_MAX
 VIEW_KEY        EQU 64
 
@@ -357,7 +376,11 @@ pilot_slot      EQU god_mode+1
 select_slot     EQU pilot_slot+1
 player_side     EQU select_slot+1
 scenario_active EQU player_side+1
+        IF TARGET_COCO3
+COCKPIT_RESTORE_RAM EQU $1A00
+        ELSE
 COCKPIT_RESTORE_RAM EQU $0660
+        ENDC
 god_space       EQU scenario_active+1
 god_elevation   EQU god_space+1
 frame_span      EQU god_elevation+1
@@ -403,6 +426,7 @@ DISK_RAM        EQU $0E00
 disk_ram_end    EQU DISK_RAM+disk_shim_end-disk_shim
         IF TARGET_COCO3
 call_bank1      EQU disk_ram_end
+map_video_page  EQU call_bank1+bank_map_video_page-bank_switch
 constellation_end EQU call_bank1+bank_switch_end-bank_switch
 constellation_cache EQU constellation_end+2 ; packed screen XY for 24 stars
 ext_end         EQU constellation_cache+2*24

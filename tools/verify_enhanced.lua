@@ -9,6 +9,8 @@ for line in io.lines(assert(os.getenv("RIMRUNNER_VERIFY_SYMBOLS"))) do
     local name, value = line:match("^(%w[%w_]*) EQU %$(%x+)")
     if name then sym[name] = tonumber(value, 16) end
 end
+local script_dir = debug.getinfo(1, "S").source:sub(2):match("^(.*[/\\])") or ""
+local framebuffer = dofile(script_dir .. "mame_framebuffer.lua")(memory, sym)
 local function r8(name) return memory:read_u8(assert(sym[name], name)) end
 local function r16(name) return memory:read_u16(assert(sym[name], name)) end
 local function w16(name, value) memory:write_u16(assert(sym[name], name), value) end
@@ -37,8 +39,9 @@ local function key(column, down)
 end
 
 local function pixel(x, y)
-    local address = r16("front_buf") + 32*y + x//8
-    return memory:read_u8(address) & (0x80 >> (x%8)) ~= 0
+    return framebuffer.with_page(r16("front_buf"), function(base)
+        return framebuffer.read_pixel(base, x, y) ~= 0
+    end)
 end
 
 local function sun_center()

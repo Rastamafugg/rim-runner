@@ -294,9 +294,17 @@ render_body:
         JSR     load_body_delta
         LBSR    scale_body
         JSR     rotate_body
+        IF TARGET_COCO3
+        LBCS    body_next
+        ELSE
         BCS     body_next
+        ENDC
         JSR     project_point
+        IF TARGET_COCO3
+        LBCS    body_next
+        ELSE
         BCS     body_next
+        ENDC
         LDD     body_scaled+6
         JSR     project_component
         CMPD    #2
@@ -338,13 +346,21 @@ body_store_radius:
         IF TARGET_COCO3
         LDX     ,S
         LDA     BODY_KIND,X
+        LDB     #COLOR_WHITE
+        CMPA    #BODY_MOON
+        BEQ     body_outline_color
+        LDB     #COLOR_CYAN
         CMPA    #BODY_SUN
-        BNE     body_outline
+        BNE     body_outline_color
+        LDB     #COLOR_ORANGE
+        STB     <draw_color
         LDA     <lod_level
         CMPA    #2
         BNE     body_outline
         JSR     filled_sun
         BRA     body_flare
+body_outline_color:
+        STB     <draw_color
 body_outline:
         ENDC
         JSR     draw_circle

@@ -4,7 +4,7 @@ A real-time, 6-DOF *Elite*-style wireframe 3D space engine and prototype cockpit
 
 ## Phase 2 Features
 
-- A double-buffered 256×192 PMODE 4 cockpit with six-axis flight and a 3D scanner.
+- Double-buffered 256×192 graphics with six-axis flight and a 3D scanner. CoCo 1/2 uses PMODE 4. CoCo 3 uses native four-color GIME graphics with faction and instrument colors.
 - A neutral Coriolis station and hostile Cobra and Viper fighters with fixed-point pursuit, peel-away passes, and automatic respawn.
 - Pulse-laser targeting, hit feedback, 3D explosion streaks, forward and aft shield damage and recharge, and six-bit DAC sound.
 - Convex wireframe culling and far-to-near sorting, with 3D near-plane clipping before 2D viewport clipping.
@@ -29,7 +29,7 @@ Master Cartridge. Both targets emit matching `.lst`, `.map`, and `.sym` files.
 & 'D:\retro\coco\mame\mame.exe' coco2b -rompath 'D:\retro\coco\mame\roms' -ramsize 16K -cart 'E:\projects\rim-runner\build\rimrunner.ccc' -window
 ```
 
-For CoCo 3, set the Multi-Pak front-panel switch to Slot 1 and mount the disk in the Slot 4 controller.
+For CoCo 3, set the Multi-Pak front-panel switch to Slot 1, mount the disk in the Slot 4 controller, and select an RGB monitor in MAME for the intended palette.
 
 ```powershell
 & 'D:\retro\coco\mame\mame.exe' coco3 -rompath 'D:\retro\coco\mame\roms' -ext multi -ext:multi:slot1 gmc -ext:multi:slot4 fdc -cart2 build/rimrunner-coco3.rom -flop1 build/rimrunner.dsk -window

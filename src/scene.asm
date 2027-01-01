@@ -655,6 +655,10 @@ center_advance:
 
 ; Three compare-and-swaps produce a stable far-to-near order.
 scene_render:
+        IF TARGET_COCO3
+        LDA     #COLOR_WHITE
+        STA     <draw_color
+        ENDC
         CLR     <near_clip_count
         JSR     render_stars
         JSR     render_dust
@@ -682,6 +686,10 @@ object_draw_loop:
         JSR     render_bolts
         TST     god_mode
         BNE     scene_done
+        IF TARGET_COCO3
+        LDA     #COLOR_WHITE
+        STA     <draw_color
+        ENDC
         JSR     render_flight_feedback
         JSR     render_combat_flash
         LDA     <laser_timer
@@ -758,6 +766,17 @@ render_object:
         LDA     OBJ_FLAGS,Y
         BITA    #EXPLODING
         LBNE    render_explosion
+        IF TARGET_COCO3
+        LDB     #COLOR_CYAN
+        BITA    #STATION
+        BNE     object_color
+        LDA     OBJ_SIDE,Y
+        CMPA    #SIDE_HOSTILE
+        BNE     object_color
+        LDB     #COLOR_ORANGE
+object_color:
+        STB     <draw_color
+        ENDC
         LDD     4,X
         CMPD    #(NEAR_Z-33)*16
         LBLT    render_object_done

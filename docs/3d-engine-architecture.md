@@ -1,6 +1,6 @@
 ﻿# Rim Runner engine architecture
 
-Rim Runner is a PMODE 4 cartridge prototype for the NTSC TRS-80 Color Computer 1 and 2 with an MC6809E, MC6847 video display generator (VDG), MC6883 synchronous address multiplexer (SAM), and at least 16 KB of RAM. It also runs on the CoCo 3 and on HD6309E-equipped machines. The opening arena places a neutral Coriolis station to the left, a hostile Cobra near the reticle, and a hostile Viper interceptor on the right. On a 32 KB MAME CoCo 2 with a Multi-Pak Interface (MPI) and the Rim Runner floppy, the center fighter is a disk-loaded Krait.
+Rim Runner is a PMODE 4 cartridge prototype for the NTSC TRS-80 Color Computer 1 and 2 with an MC6809E, MC6847 video display generator (VDG), MC6883 synchronous address multiplexer (SAM), and at least 16 KB of RAM. The CoCo 3 Game Master Cartridge (GMC) build uses native four-color graphics and supports both the MC6809E and HD6309E. The opening arena places a neutral Coriolis station to the left, a hostile Cobra near the reticle, and a hostile Viper interceptor on the right. On a 32 KB MAME CoCo 2 with a Multi-Pak Interface (MPI) and the Rim Runner floppy, the center fighter is a disk-loaded Krait.
 
 ## Controls
 
@@ -33,38 +33,54 @@ PIA0 is the first peripheral interface adapter. The scanner writes one active-lo
 | `$0900–$09FF` | Save readback buffer |
 | `$0A00–$0A96` | Eight 12-byte celestial slots, 24-bit player position, impulse scratch, clock and flight state |
 | `$0C00–$0CFF`, `$0D00–$0DFF` | Disk directory and Commander sector buffers |
-| `$0E00–$0F53` (CoCo 1/2), `$0E00–$0F63` (CoCo 3) | Copied disk shim and, on CoCo 3, the bank-switch trampoline |
-| `$0F64–$0F95` (CoCo 3) | Packed constellation coordinates and cache end pointer |
-| `$1000–$27FF` | FB0, viewport at `$1000–$21FF`, cockpit at `$2200–$27FF` |
-| `$2800–$3FFF` | FB1, viewport at `$2800–$39FF`, cockpit at `$3A00–$3FFF` |
-| `$4000–$7FFF` | Disk mesh overlay window on hybrid systems |
-| `$8000–$BFFF` | System ROM window, managed by the CoCo |
+| `$0E00–$0F53` (CoCo 1/2), `$0E00–$0F6C` (CoCo 3) | Copied disk shim and, on CoCo 3, the bank-switch and MMU routines |
+| `$0F6D–$0F9E` (CoCo 3) | Packed constellation coordinates and cache end pointer |
+| `$1000–$27FF` | CoCo 1/2 FB0, viewport at `$1000–$21FF`, cockpit at `$2200–$27FF` |
+| `$2800–$3FFF` | CoCo 1/2 FB1, viewport at `$2800–$39FF`, cockpit at `$3A00–$3FFF` |
+| `$1800–$19FF` (CoCo 3) | Undo lists, with one 256-byte slot per page |
+| `$1A00–$1C4B` (CoCo 3) | Static HUD bytes for restoring dynamic instruments |
+| `$2000–$3555` (CoCo 3) | Bank 1 code copied to RAM |
+| `$4000–$7FFF` | Disk mesh overlay window on hybrid systems, with undo lists at `$5200–$53FF` on CoCo 1/2 |
+| `$8000–$BFFF` | System ROM on CoCo 1/2 and the mapped back page on CoCo 3, with pixels at `$8000–$AFFF` |
 | `$C000–$FEFF` | Cartridge ROM window, with entry at `$C000` |
 | `$FF00–$FFEF` | Hardware I/O and SAM controls |
 | `$FFF0–$FFFF` | System interrupt and reset vectors |
 
 The CoCo 1/2 cartridge is 16,384 bytes on disk. It uses 16,066 bytes through
 exclusive end `$FEC2` and has 62 bytes available before `$FF00`. The CoCo 3 GMC
-cartridge is 65,536 bytes on disk. Bank 0 uses 11,195 bytes through exclusive end
-`$EBBB`, leaving 5,189 bytes of padding, of which 4,677 bytes are available before
-the GIME vector page at `$FE00`. Bank 1 uses 5,967 bytes and has 10,417 bytes of
+cartridge is 65,536 bytes on disk. Bank 0 uses 10,580 bytes through exclusive end
+`$E954`, leaving 5,804 bytes of padding, of which 5,292 bytes are available before
+the GIME vector page at `$FE00`. Bank 1 uses 6,041 bytes and has 10,343 bytes of
 padding. Banks 2 and 3 are empty. Direct page ends at `$0300` on both builds.
-Extended RAM ends at `$0F54` on CoCo 1/2 and `$0F96` on CoCo 3.
+Extended RAM ends at `$0F54` on CoCo 1/2 and `$0F9F` on CoCo 3.
 
 ## Video and frame ownership
 
-Each framebuffer is 6,144 bytes, arranged as 192 rows of 32 bytes with the leftmost pixel in bit 7. SAM video mode 6 and VDG control byte `$F8` select 256×192 one-bit PMODE 4. The renderer owns the hidden buffer. When a frame is complete it publishes `swap_req` and waits. The IRQ acknowledges the PIA0 CB1 falling edge, changes the SAM display offset during vertical blank, exchanges the front and back pointers, and clears the request. The IRQ writes to `$0200` and `$0202` as big-endian, 16-bit wrapping counters.
+CoCo 1/2 uses 6,144-byte PMODE 4 pages with 32 bytes per row. SAM video mode 6
+and VDG control byte `$F8` select 256×192 at one bit per pixel. CoCo 3 uses 12,288-byte
+GIME pages with 64 bytes per row and two bits per pixel. GIME `VMODE=$80` and
+`VRES=$11` select graphics with one scanline per row, 192 rows, and four colors.
 
-The viewport covers columns 0–255 and rows 0–143. Clearing the 4,608 bytes uses 32 six-byte `PSHU D,X,Y` writes per iteration, for 24 iterations. Startup copies the 1,536-byte static cockpit into both pages. Before drawing live instruments, each frame restores 292 bytes from the static bitmap for the scanner, speed, energy and shield bars, and attitude ticks. On CoCo 1/2 the SAM writes `STA $FFD8` and `STA $FFD7` select address-dependent speed, with nominal 1.7898 MHz ROM accesses and 0.8949 MHz RAM accesses.
+The renderer owns the hidden page. When a frame is ready it sets `swap_req` and
+waits. The vertical blank interrupt acknowledges the PIA0 CB1 falling edge, trades
+the front and back page IDs, updates the display, and clears the request. On CoCo 1/2
+the IRQ selects the SAM display offset. On CoCo 3 it writes the front page's offset
+to `$FF9D/$FF9E` and maps the other page through the memory management unit (MMU)
+registers `$FFA4/$FFA5`. Physical blocks `$30/$31` and `$32/$33` back the two
+pages. The CPU draw window is fixed at `$8000`.
 
-Boot identifies the CPU with a 6809 transfer instruction whose source reads zero on a
-6309. It executes the raw encoding of `LDMD #$01` only on that CPU. CoCo 3 configures
-the GIME for compatibility video, fixed memory mapping, and cartridge I/O. It shadows
-the cartridge tail at `$FE00?$FEED` into RAM so that the BASIC interrupt table at
-`$FEEE?$FEFF` stays accessible while the MPI selects the floppy controller.
-The CoCo 3 cartridge writes `$FFD9` during startup and after each disk transfer.
-It defaults to detail level 2. CoCo 1/2 exposes detail levels 0 and 1. Each build
-shares the same PMODE 4 page layout.
+Full Pilot mode uses rows 0–143 for flight and rows 144–191 for instruments.
+God Mode draws through row 191. The CoCo 3 cockpit decoder expands the same packed
+1-bit source to cyan directly on both pages. The RGB palette uses `$00` for black,
+`$1B` for cyan, `$26` for red-orange, and `$3F` for white. Cyan marks friendly
+ships, stations, planets and the static cockpit. Red-orange marks hostile ships and
+bolts, suns and selection marks. White marks stars, moons, explosions, pulse lasers,
+the reticle and live instruments.
+
+Boot identifies the HD6309E and executes the raw encoding of `LDMD #$01` on that CPU.
+CoCo 3 keeps the cartridge and constant GIME vector mapping while enabling the MMU.
+It writes `$FFD9` at startup and after disk transfers and defaults to detail level 2.
+CoCo 1/2 uses address-dependent clock speed and exposes detail levels 0 and 1.
 
 For exact frame measurement, sample the `jiffy_tick` word at `$0200` and the `frame_count` word at `$0202` after startup, then take both samples again after an interval. Calculate each delta modulo 65,536. Presented frames per second equal the frame delta multiplied by the emulator's field rate and divided by the jiffy delta.
 
@@ -144,7 +160,7 @@ Each vertex record contains signed 16-bit screen x/y, a one-byte status, and sig
 
 Edges against the near plane use the stored camera vectors. Two hidden endpoints reject the edge. For a crossing edge, eight restoring division steps calculate the fraction `(12 − z_hidden) / (z_visible − z_hidden)` in unsigned Q0.8. The engine interpolates x and y, sets z to 12 exactly, and projects this temporary endpoint. It handles an endpoint on the plane directly. The resulting pair then goes through the viewport clipper. A shared vertex record keeps its original camera coordinates for subsequent edges.
 
-Edges with two viewport-valid endpoints go directly to Bresenham. For other edges at valid depths, Cohen-Sutherland clipping classifies each endpoint with a four-bit viewport outcode. An edge with a common outcode bit is rejected. For crossing edges, the clipper intersects the endpoint with the selected border, using a 32-bit magnitude product and 16-bit restoring integer division. The clipped line uses inclusive endpoints. The 8-bit major-axis Bresenham kernel keeps the error in register A and specializes the row stride for each direction. Horizontal lines fill whole bytes between masked endpoints. Vertical lines advance by 32 bytes per pixel. Diagonal CoCo 3 draw loops use a separate entry for each bit position with immediate masks. Line recording is decided once at entry. The replay loops clear the same inclusive endpoints, and the viewport clear falls back to a rectangle when the journal overflows.
+Edges with two viewport-valid endpoints go directly to Bresenham. For other edges at valid depths, Cohen-Sutherland clipping classifies each endpoint with a four-bit viewport outcode. An edge with a common outcode bit is rejected. For crossing edges, the clipper intersects the endpoint with the selected border, using a 32-bit magnitude product and 16-bit restoring integer division. The clipped line uses inclusive endpoints. The 8-bit major-axis Bresenham kernel keeps the error in register A and specializes the row stride for each direction. Horizontal lines fill whole bytes between masked endpoints. Vertical lines advance by the framebuffer row stride. CoCo 3 X-major lines accumulate a mask and replace the selected pixel pairs together when they cross a byte or scanline. Line recording is decided once at entry. The replay loops clear the same inclusive endpoints, and the viewport clear falls back to a rectangle when the journal overflows.
 
 ## Long-range scene and clock
 

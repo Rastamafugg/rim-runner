@@ -1253,6 +1253,15 @@ render_bolt:
         LDA     #3
 bolt_store_age:
         STA     <bank_target
+        IF TARGET_COCO3
+        LDB     #COLOR_WHITE
+        LDA     BOLT_SIDE,X
+        CMPA    #SIDE_HOSTILE
+        BNE     bolt_color
+        LDB     #COLOR_ORANGE
+bolt_color:
+        STB     <draw_color
+        ENDC
         LDY     #bolt_vector
         JSR     render_relative
         LDX     #camera_matrix

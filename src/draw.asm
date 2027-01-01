@@ -2,18 +2,28 @@
 ; Dashboard line primitives accept already bounded framebuffer coordinates.
 draw_address:
         PSHS    A
-        LDA     #32
+        LDA     #FB_STRIDE
         MUL
+        IF TARGET_COCO3
+        ADDD    #FB_WINDOW
+        ELSE
         ADDD    <back_buf
+        ENDC
         TFR     D,X
         PULS    A
         TFR     A,B
         LSRA
         LSRA
+        IFEQ TARGET_COCO3
         LSRA
+        ENDC
         LEAX    A,X
-        ANDB    #7
+        ANDB    #(8/HUD_BYTE_SCALE)-1
+        IF TARGET_COCO3
+        LDU     #color_pixel_masks
+        ELSE
         LDU     #pixel_masks
+        ENDC
         LDB     B,U
         RTS
 
@@ -45,6 +55,20 @@ pixel_recorded:
         LDD     ,X
 pixel_set:
         BSR     draw_address
+        IF TARGET_COCO3
+        BRA     color_plot
+raster_pixel:
+        BSR     draw_address
+; B selects the pixel pairs to replace. Preserve A for the line residual.
+color_plot:
+        STB     <clip_count
+        LDB     ,X
+        EORB    <draw_color
+        ANDB    <clip_count
+        EORB    ,X
+        STB     ,X
+        RTS
+        ELSE
         ORB     ,X
         STB     ,X
         RTS
@@ -53,6 +77,7 @@ raster_pixel:
         COMB
         ANDB    ,X
         STB     ,X
+        ENDC
 pixel_done:
         RTS
 
@@ -82,7 +107,11 @@ draw_circle:
         SUBD    <circle_center+2
         BSR     circle_limit
         STB     <clip_p0+3
+        IF TARGET_COCO3
+        LDY     #color_pixel_masks
+        ELSE
         LDY     #pixel_masks
+        ENDC
         CLR     <circle_x
         LDB     <circle_radius
         STB     <circle_y
@@ -146,9 +175,13 @@ circle_pair:
         STB     <circle_dx
         ADDA    <circle_center+3
         TFR     A,B
-        LDA     #32
+        LDA     #FB_STRIDE
         MUL
+        IF TARGET_COCO3
+        ADDD    #FB_WINDOW
+        ELSE
         ADDD    <back_buf
+        ENDC
         TFR     D,U
         LDB     <circle_dx
         CMPB    <clip_p0
@@ -170,11 +203,18 @@ circle_plot:
         TFR     B,A
         LSRA
         LSRA
+        IFEQ TARGET_COCO3
         LSRA
-        ANDB    #7
+        ENDC
+        ANDB    #(8/HUD_BYTE_SCALE)-1
         LDB     B,Y
+        IF TARGET_COCO3
+        LEAX    A,U
+        LBRA    color_plot
+        ELSE
         ORB     A,U
         STB     A,U
+        ENDC
 circle_pair_done:
         RTS
 
@@ -186,10 +226,97 @@ draw_hline:
         STA     <draw_x2
         STB     <draw_x1
 hline_ordered:
-        LDA     #32
+        IF TARGET_COCO3
+        LDA     #FB_STRIDE
         LDB     <draw_y1
         MUL
+        ADDD    #FB_WINDOW
+        TFR     D,X
+        LDA     <draw_x1
+        TFR     A,B
+        ANDA    #3
+        LDU     #color_left_masks
+        LDA     A,U
+        STA     <draw_mask
+        LSRB
+        LSRB
+        LEAY    B,X
+        STB     <line_dx
+        LDB     <draw_x2
+        TFR     B,A
+        ANDA    #3
+        LDU     #color_right_masks
+        LDA     A,U
+        LSRB
+        LSRB
+        ABX
+        SUBB    <line_dx
+        BNE     color_hline_multi
+        TFR     A,B
+        ANDB    <draw_mask
+        LBRA    color_plot
+color_hline_multi:
+        PSHS    B
+        TFR     A,B
+        LBSR    color_plot
+        TFR     Y,X
+        LDB     <draw_mask
+        LBSR    color_plot
+        LEAY    1,Y
+        PULS    B
+        DECB
+        LDA     <draw_color
+        LSRB
+        BCC     color_hline_even
+        STA     ,Y+
+color_hline_even:
+        ; A word store assembles to two bytes. Jump into the tail of the stores.
+        ASLB
+        NEGB
+        LDX     #hline_done
+        LEAX    B,X
+        TFR     A,B
+        JMP     ,X
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        STD     ,Y++
+        ELSE
+        LDA     #FB_STRIDE
+        LDB     <draw_y1
+        MUL
+        IF TARGET_COCO3
+        ADDD    #FB_WINDOW
+        ELSE
         ADDD    <back_buf
+        ENDC
         TFR     D,X
         LDA     <draw_x1
         TFR     A,B
@@ -225,33 +352,6 @@ hline_multi:
         STA     ,Y+
         DECB
         LDA     #$FF
-        IF TARGET_COCO3
-        LSRB
-        BCC     hline_even
-        STA     ,Y+
-hline_even:
-        ASLB
-        NEGB
-        LDX     #hline_done
-        LEAX    B,X
-        LDB     #$FF
-        JMP     ,X
-        STD     ,Y++
-        STD     ,Y++
-        STD     ,Y++
-        STD     ,Y++
-        STD     ,Y++
-        STD     ,Y++
-        STD     ,Y++
-        STD     ,Y++
-        STD     ,Y++
-        STD     ,Y++
-        STD     ,Y++
-        STD     ,Y++
-        STD     ,Y++
-        STD     ,Y++
-        STD     ,Y++
-        ELSE
         TSTB
         BEQ     hline_done
 hline_fill:
@@ -276,6 +376,16 @@ vline_ordered:
         LDB     <draw_y2
         SUBB    <draw_y1
         INCB
+        IF TARGET_COCO3
+        STB     <clip_code
+vline_pixel:
+        LDB     <draw_mask
+        LBSR    color_plot
+        LEAX    FB_STRIDE,X
+        DEC     <clip_code
+        BNE     vline_pixel
+        RTS
+        ELSE
 vline_pixel:
         LDA     ,X
         ORA     <draw_mask
@@ -284,6 +394,8 @@ vline_pixel:
         DECB
         BNE     vline_pixel
         RTS
+
+        ENDC
 
 line_horizontal:
         TST     <line_dx
@@ -324,43 +436,25 @@ line_ordered:
         SUBA    <draw_x1
         STA     <line_dx
         SUBB    <draw_y1
-        LDA     #32
+        LDA     #FB_STRIDE
         BHS     line_rows_set
         NEGB
-        LDA     #-32
+        LDA     #-FB_STRIDE
 line_rows_set:
         STB     <line_dy
         STA     <line_rows
+        IFEQ TARGET_COCO3
         TST     <undo_erase
         BNE     line_address
+        ENDC
         TSTB
         BEQ     line_horizontal
         TST     <line_dx
-        BEQ     draw_vline
-line_address:
         IF TARGET_COCO3
-        TST     <undo_erase
-        LBEQ    line_fast_setup
+        LBEQ    draw_vline
+        ELSE
+        BEQ     draw_vline
         ENDC
-        LDD     <draw_x1
-        LBSR    draw_address
-        STB     <draw_mask
-        LDB     <line_dx
-        CMPB    <line_dy
-        BLO     line_y_setup
-        INCB
-        STB     <clip_code
-        DECB
-        LSRB
-        TFR     B,A
-        IFEQ TARGET_COCO3
-        TST     <undo_erase
-        BNE     line_x_undo_pixel
-        TST     <line_rows
-        BMI     line_x_up_pixel
-
-        ENDC
-
 ; Keep the residual in A. Each slope direction has a constant row stride.
 line_x_loop MACRO
 \1_pixel:
@@ -389,27 +483,6 @@ line_x_loop MACRO
         BRA     \1_pixel
         ENDM
 
-        IFEQ TARGET_COCO3
-        line_x_loop line_x_down,32,0
-        line_x_loop line_x_up,-32,0
-        ENDC
-        line_x_loop line_x_undo,B,1
-line_x_done:
-        RTS
-
-line_y_setup:
-        LDB     <line_dy
-        INCB
-        STB     <clip_code
-        DECB
-        LSRB
-        TFR     B,A
-        IFEQ TARGET_COCO3
-        TST     <undo_erase
-        BNE     line_y_erase
-        TST     <line_rows
-        BMI     line_y_up_pixel
-
 line_y_loop MACRO
 \1_pixel:
         LDB     ,X
@@ -428,9 +501,44 @@ line_y_loop MACRO
         BRA     \1_pixel
         ENDM
 
+line_address:
+        IF TARGET_COCO3
+        INCLUDE "draw_coco3.asm"
+        ELSE
+        LDD     <draw_x1
+        LBSR    draw_address
+        STB     <draw_mask
+        LDB     <line_dx
+        CMPB    <line_dy
+        BLO     line_y_setup
+        INCB
+        STB     <clip_code
+        DECB
+        LSRB
+        TFR     B,A
+        TST     <undo_erase
+        BNE     line_x_undo_pixel
+        TST     <line_rows
+        BMI     line_x_up_pixel
+        line_x_loop line_x_down,32,0
+        line_x_loop line_x_up,-32,0
+        line_x_loop line_x_undo,B,1
+line_x_done:
+        RTS
+
+line_y_setup:
+        LDB     <line_dy
+        INCB
+        STB     <clip_code
+        DECB
+        LSRB
+        TFR     B,A
+        TST     <undo_erase
+        BNE     line_y_erase
+        TST     <line_rows
+        BMI     line_y_up_pixel
         line_y_loop line_y_down,32
         line_y_loop line_y_up,-32
-        ENDC
 line_y_erase:
         LDB     <draw_mask
         COMB
@@ -451,134 +559,6 @@ line_y_erase:
 line_done:
         RTS
 
-        IF TARGET_COCO3
-; The bit position is encoded in the entry address. Each step advances
-; to the next bit's code instead of shifting a mask in direct-page RAM.
-line_fast_setup:
-        LDD     <draw_x1
-        LBSR    draw_address
-        LDB     <line_dx
-        CMPB    <line_dy
-        BLO     line_fast_y
-        LDY     #line_fast_x_down
-        TST     <line_rows
-        BPL     line_fast_count
-        LDY     #line_fast_x_up
-        BRA     line_fast_count
-line_fast_y:
-        LDB     <line_dy
-        LDY     #line_fast_y_down
-        TST     <line_rows
-        BPL     line_fast_count
-        LDY     #line_fast_y_up
-line_fast_count:
-        INCB
-        STB     <clip_code
-        DECB
-        LSRB
-        TFR     B,A
-        LDB     <draw_x1
-        ANDB    #7
-        ASLB
-        LDY     B,Y
-        JMP     ,Y
-
-line_fast_bits MACRO
-\1:
-        FDB     \1_0,\1_1,\1_2,\1_3,\1_4,\1_5,\1_6,\1_7
-        ENDM
-
-line_fast_x_bit MACRO
-\1:
-        LDB     #\2
-        ORB     ,X
-        STB     ,X
-        DEC     <clip_code
-        BEQ     line_fast_done\4
-        SUBA    <line_dy
-        BHS     \1_row
-        ADDA    <line_dx
-        LEAX    \3,X
-\1_row:
-        ENDM
-
-line_fast_y_bit MACRO
-\1:
-        LDB     #\2
-        ORB     ,X
-        STB     ,X
-        DEC     <clip_code
-        BEQ     line_fast_done\4
-        LEAX    \3,X
-        SUBA    <line_dx
-        BHS     \1
-        ADDA    <line_dy
-        ENDM
-
-        line_fast_bits line_fast_x_down
-        line_fast_x_bit line_fast_x_down_0,128,32,_xd0
-        line_fast_x_bit line_fast_x_down_1,64,32,_xd0
-        line_fast_x_bit line_fast_x_down_2,32,32,_xd0
-        line_fast_x_bit line_fast_x_down_3,16,32,_xd0
-        BRA     line_fast_x_down_4
-line_fast_done_xd0:
-        RTS
-        line_fast_x_bit line_fast_x_down_4,8,32,_xd1
-        line_fast_x_bit line_fast_x_down_5,4,32,_xd1
-        line_fast_x_bit line_fast_x_down_6,2,32,_xd1
-        line_fast_x_bit line_fast_x_down_7,1,32,_xd1
-        LEAX    1,X
-        LBRA    line_fast_x_down_0
-line_fast_done_xd1:
-        RTS
-        line_fast_bits line_fast_x_up
-        line_fast_x_bit line_fast_x_up_0,128,-32,_xu0
-        line_fast_x_bit line_fast_x_up_1,64,-32,_xu0
-        line_fast_x_bit line_fast_x_up_2,32,-32,_xu0
-        line_fast_x_bit line_fast_x_up_3,16,-32,_xu0
-        BRA     line_fast_x_up_4
-line_fast_done_xu0:
-        RTS
-        line_fast_x_bit line_fast_x_up_4,8,-32,_xu1
-        line_fast_x_bit line_fast_x_up_5,4,-32,_xu1
-        line_fast_x_bit line_fast_x_up_6,2,-32,_xu1
-        line_fast_x_bit line_fast_x_up_7,1,-32,_xu1
-        LEAX    1,X
-        LBRA    line_fast_x_up_0
-line_fast_done_xu1:
-        RTS
-        line_fast_bits line_fast_y_down
-        line_fast_y_bit line_fast_y_down_0,128,32,_yd0
-        line_fast_y_bit line_fast_y_down_1,64,32,_yd0
-        line_fast_y_bit line_fast_y_down_2,32,32,_yd0
-        line_fast_y_bit line_fast_y_down_3,16,32,_yd0
-        BRA     line_fast_y_down_4
-line_fast_done_yd0:
-        RTS
-        line_fast_y_bit line_fast_y_down_4,8,32,_yd1
-        line_fast_y_bit line_fast_y_down_5,4,32,_yd1
-        line_fast_y_bit line_fast_y_down_6,2,32,_yd1
-        line_fast_y_bit line_fast_y_down_7,1,32,_yd1
-        LEAX    1,X
-        LBRA    line_fast_y_down_0
-line_fast_done_yd1:
-        RTS
-        line_fast_bits line_fast_y_up
-        line_fast_y_bit line_fast_y_up_0,128,-32,_yu0
-        line_fast_y_bit line_fast_y_up_1,64,-32,_yu0
-        line_fast_y_bit line_fast_y_up_2,32,-32,_yu0
-        line_fast_y_bit line_fast_y_up_3,16,-32,_yu0
-        BRA     line_fast_y_up_4
-line_fast_done_yu0:
-        RTS
-        line_fast_y_bit line_fast_y_up_4,8,-32,_yu1
-        line_fast_y_bit line_fast_y_up_5,4,-32,_yu1
-        line_fast_y_bit line_fast_y_up_6,2,-32,_yu1
-        line_fast_y_bit line_fast_y_up_7,1,-32,_yu1
-        LEAX    1,X
-        LBRA    line_fast_y_up_0
-line_fast_done_yu1:
-        RTS
         ENDC
 
 ; Check packed endpoints for effects defined in full-screen coordinates.

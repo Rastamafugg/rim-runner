@@ -19,6 +19,9 @@ irq_handler:
         LDX     <front_buf
         STD     <front_buf
         STX     <back_buf
+        IF TARGET_COCO3
+        JSR     present_page
+        ELSE
         CMPD    #FB0
         BEQ     irq_select_page0
         JSR     sam_page1
@@ -26,6 +29,7 @@ irq_handler:
 irq_select_page0:
         JSR     sam_page0
 irq_presented:
+        ENDC
         LDD     <frame_count
         ADDD    #1
         STD     <frame_count

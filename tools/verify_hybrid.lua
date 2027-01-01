@@ -16,6 +16,8 @@ for line in io.lines(assert(os.getenv("RIMRUNNER_VERIFY_SYMBOLS"))) do
     local name, value = line:match("^(%w[%w_]*) EQU %$(%x+)")
     if name then sym[name] = tonumber(value, 16) end
 end
+local script_dir = debug.getinfo(1, "S").source:sub(2):match("^(.*[/\\])") or ""
+local framebuffer = dofile(script_dir .. "mame_framebuffer.lua")(memory, sym)
 local function r8(name) return memory:read_u8(assert(sym[name], name)) end
 local function r16(name) return memory:read_u16(assert(sym[name], name)) end
 local function key(row, mask, down)
@@ -134,9 +136,12 @@ local function verify_bank1()
     assert(cart:seek("set", 16384 + sym.bank1_image - sym.bank1_start))
     check_bytes(sym.bank1_ram_start, assert(cart:read(sym.bank1_ram_end - sym.bank1_ram_start)))
     cart:close()
-    local border = string.rep(string.rep("\255", 32) .. string.rep("\0", 32), 2)
+    local border = string.rep(string.rep(string.char(framebuffer.cyan), framebuffer.stride)
+        .. string.rep("\0", framebuffer.stride), 2)
     for _, page in ipairs({sym.FB0, sym.FB1}) do
-        check_bytes(page + sym.VIEW_SIZE, border)
+        framebuffer.with_page(page, function(base)
+            check_bytes(base + sym.VIEW_SIZE, border)
+        end)
     end
     print("Bank 1 RAM image and both decoded cockpit borders verified.")
 end

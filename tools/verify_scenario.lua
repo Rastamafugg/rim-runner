@@ -9,6 +9,8 @@ for line in io.lines(assert(os.getenv("RIMRUNNER_VERIFY_SYMBOLS"))) do
     if name then sym[name] = tonumber(value, 16) end
 end
 
+local script_dir = debug.getinfo(1, "S").source:sub(2):match("^(.*[/\\])") or ""
+local framebuffer = dofile(script_dir .. "mame_framebuffer.lua")(memory, sym)
 local function r8(name) return memory:read_u8(assert(sym[name], name)) end
 local function r16(name) return memory:read_u16(assert(sym[name], name)) end
 local function object(slot) return sym.objects + slot * sym.OBJ_SIZE end
@@ -81,7 +83,9 @@ local function screen_center(slot)
 end
 
 local function pixel(x, y)
-    return memory:read_u8(r16("back_buf") + y*32 + (x >> 3)) & (128 >> (x & 7)) ~= 0
+    return framebuffer.with_page(r16("back_buf"), function(base)
+        return framebuffer.read_pixel(base, x, y) ~= 0
+    end)
 end
 
 local function viewport(height)
@@ -89,26 +93,33 @@ local function viewport(height)
 end
 
 local function page_is_blank(page)
-    for address = page, page + sym.FB_SIZE - 1 do
-        assert(memory:read_u8(address) == 0, "Observer page was not fully cleared")
-    end
+    framebuffer.with_page(page, function(base)
+        for address = base, base + sym.FB_SIZE - 1 do
+            assert(memory:read_u8(address) == 0, "Observer page was not fully cleared")
+        end
+    end)
 end
 
 local function dashboard_dividers(page, visible)
     -- The static dashboard has two solid horizontal rules at its top.
-    for _, row in ipairs({144, 146}) do
-        local solid = true
-        for byte = 0, 31 do
-            solid = solid and memory:read_u8(page + row*32 + byte) == 255
+    framebuffer.with_page(page, function(base)
+        for _, row in ipairs({144, 146}) do
+            local solid = true
+            for byte = 0, framebuffer.stride - 1 do
+                solid = solid and memory:read_u8(base + row*framebuffer.stride + byte) == framebuffer.cyan
+            end
+            assert(solid == visible, "Wrong cockpit divider visibility on row " .. row)
         end
-        assert(solid == visible, "Wrong cockpit divider visibility on row " .. row)
-    end
+    end)
 end
 
 local function observer_view()
     viewport(sym.FB_H)
     local page = r16("back_buf")
-    assert(memory:read_u8(page) & 0xf0 == 0xf0, "Observer corner tick is missing")
+    framebuffer.with_page(page, function(base)
+        local marker = sym.FB_WINDOW and 0xff or 0xf0
+        assert(memory:read_u8(base) & marker == marker, "Observer corner tick is missing")
+    end)
     dashboard_dividers(page, false)
 end
 
@@ -119,12 +130,20 @@ local function restored_dashboard()
     dashboard_dividers(back, true)
     -- The front page is freshly decoded. Every static pixel must also
     -- survive the first instrument update on the back page.
-    for offset = sym.VIEW_SIZE, sym.FB_SIZE - 1 do
-        local source = memory:read_u8(front + offset)
-        local actual = memory:read_u8(back + offset)
-        assert(actual & source == source, string.format(
-            "Restored cockpit pixel at offset $%04X: front $%02X, back $%02X", offset, source, actual))
-    end
+    local source = framebuffer.with_page(front, function(base)
+        local bytes = {}
+        for offset = sym.VIEW_SIZE, sym.FB_SIZE - 1 do
+            bytes[offset] = memory:read_u8(base + offset)
+        end
+        return bytes
+    end)
+    framebuffer.with_page(back, function(base)
+        for offset = sym.VIEW_SIZE, sym.FB_SIZE - 1 do
+            local actual = memory:read_u8(base + offset)
+            assert(actual & source[offset] == source[offset], string.format(
+                "Restored cockpit pixel at offset $%04X: front $%02X, back $%02X", offset, source[offset], actual))
+        end
+    end)
 end
 
 local function overview()
@@ -448,8 +467,10 @@ local function camera_checks()
                    string.format("%s did not reach row 191 (projected %d,%d)", hull.name, x, y))
         end
         -- Dirty the other page to check its next normal frame clear.
-        local bottom = r16("front_buf") + 191*32
-        for byte = 0, 31 do memory:write_u8(bottom + byte, 255) end
+        framebuffer.with_page(r16("front_buf"), function(base)
+            local bottom = base + 191*framebuffer.stride
+            for byte = 0, framebuffer.stride - 1 do memory:write_u8(bottom + byte, 255) end
+        end)
         place_camera(0, 35, -40)
         state = "bottom-star"
     elseif state == "bottom-star" then
@@ -459,7 +480,9 @@ local function camera_checks()
             for x = 163, 165 do found = found or pixel(x, y) end
         end
         assert(found, "Star projection did not reach the lower viewport")
-        assert(memory:read_u8(r16("back_buf") + 191*32) ~= 255, "Normal observer frame did not clear the last row")
+        framebuffer.with_page(r16("back_buf"), function(base)
+            assert(memory:read_u8(base + 191*framebuffer.stride) ~= 255, "Normal observer frame did not clear the last row")
+        end)
         print("Observer drew a glint and hull markers on row 191 and a star below row 143, and cleared the last row on reuse.")
         finished = true
     end

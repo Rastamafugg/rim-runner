@@ -1,15 +1,19 @@
         IF ASSET_PASS
         IF TARGET_COCO3
 cockpit_decode_both:
+        LDA     #FB0/256
+        JSR     map_video_page
+        BSR     cockpit_decode_page
+        LDA     #FB1/256
+        JSR     map_video_page
+        BSR     cockpit_decode_page
+        LDA     <back_buf
+        JMP     map_video_page
         ELSE
 cockpit_init:
-        ENDC
         LDU     #FB0+VIEW_SIZE
         BSR     cockpit_decode_page
         LDU     #FB1+VIEW_SIZE
-        IF TARGET_COCO3
-        BRA     cockpit_decode_page
-        ELSE
         BSR     cockpit_decode_page
         LDA     #1
         STA     cockpit_capture
@@ -18,7 +22,12 @@ cockpit_init:
         ENDC
 cockpit_decode_page:
         LDX     #cockpit_bitmap
+        IF TARGET_COCO3
+        LDU     #FB_WINDOW+VIEW_SIZE
+        LDY     #cockpit_nibbles
+        ELSE
         LDY     #cockpit_bitmap_end
+        ENDC
 cockpit_decode:
         LDB     ,X+
         CMPB    #$C0
@@ -29,7 +38,14 @@ cockpit_decode:
         BHS     cockpit_zero
 cockpit_literal:
         LDA     ,X+
+        IF TARGET_COCO3
+        PSHS    B
+        BSR     cockpit_expand
+        STD     ,U++
+        PULS    B
+        ELSE
         STA     ,U+
+        ENDC
         DECB
         BPL     cockpit_literal
         BRA     cockpit_packet_end
@@ -40,11 +56,22 @@ cockpit_zero:
         CLRA
 cockpit_run_setup:
         ANDB    #$3F
+        IF TARGET_COCO3
+        PSHS    B
+        BSR     cockpit_expand
+cockpit_color_run:
+        STD     ,U++
+        DEC     ,S
+        BPL     cockpit_color_run
+        LEAS    1,S
+        BRA     cockpit_packet_end
+        ELSE
 cockpit_run:
         STA     ,U+
         DECB
         BPL     cockpit_run
         BRA     cockpit_packet_end
+        ENDC
 cockpit_match:
         PSHS    Y,B
         TFR     B,A
@@ -52,6 +79,10 @@ cockpit_match:
         LDB     ,X+
         COMA
         COMB
+        IF TARGET_COCO3
+        ASLB
+        ROLA
+        ENDC
         LEAY    D,U
         PULS    B
         ANDB    #$3C
@@ -59,20 +90,50 @@ cockpit_match:
         LSRB
         ADDB    #2
 cockpit_match_copy:
+        IF TARGET_COCO3
+        PSHS    B
+        LDD     ,Y++
+        STD     ,U++
+        PULS    B
+        ELSE
         LDA     ,Y+
         STA     ,U+
+        ENDC
         DECB
         BPL     cockpit_match_copy
         PULS    Y
 cockpit_packet_end:
+        IF TARGET_COCO3
+        CMPX    #cockpit_bitmap_end
+        ELSE
         PSHS    Y
         CMPX    ,S++
+        ENDC
         BLO     cockpit_decode
         RTS
 
+        IF TARGET_COCO3
+cockpit_expand:
+        TFR     A,B
+        LSRA
+        LSRA
+        LSRA
+        LSRA
+        ANDB    #15
+        LDA     A,Y
+        LDB     B,Y
+        RTS
+cockpit_nibbles:
+        FCB     $00,$01,$04,$05,$10,$11,$14,$15
+        FCB     $40,$41,$44,$45,$50,$51,$54,$55
+        ENDC
         ENDC
         IF HOT_PASS
 cockpit_render:
+        IF TARGET_COCO3
+        LDA     #COLOR_WHITE
+        STA     <draw_color
+        ENDC
         TST     god_mode
         LBNE    cockpit_scan
         LBSR    cockpit_restore
@@ -182,34 +243,38 @@ shield_bar_done:
 ; both pages remains intact, including the scanner grid under the contacts.
 cockpit_restore:
         CLR     cockpit_capture
+        IF TARGET_COCO3
+        LDX     #FB_WINDOW
+        ELSE
         LDX     <back_buf
+        ENDC
 cockpit_copy:
         LDU     #COCKPIT_RESTORE_RAM
         PSHS    X
-        LEAX    156*32+4,X
+        LEAX    156*FB_STRIDE+4*HUD_BYTE_SCALE,X
         BSR     restore_bar
-        LEAX    17,X
+        LEAX    17*HUD_BYTE_SCALE,X
         BSR     restore_bar
-        LEAX    13*32-5,X
+        LEAX    13*FB_STRIDE-5*HUD_BYTE_SCALE,X
         BSR     restore_bar
-        LEAX    10*32-5,X
+        LEAX    10*FB_STRIDE-5*HUD_BYTE_SCALE,X
         BSR     restore_bar
         LDX     ,S
-        LEAX    172*32+4,X
+        LEAX    172*FB_STRIDE+4*HUD_BYTE_SCALE,X
         BSR     restore_indicator
-        LEAX    31,X
+        LEAX    FB_STRIDE-HUD_BYTE_SCALE,X
         BSR     restore_indicator
         LDX     ,S
-        LEAX    171*32+5,X
+        LEAX    171*FB_STRIDE+5*HUD_BYTE_SCALE,X
 restore_attitude:
-        LDB     #3
+        LDB     #3*HUD_BYTE_SCALE
         BSR     restore_run
-        LEAX    29,X
-        CMPU    #COCKPIT_RESTORE_RAM+46
+        LEAX    FB_STRIDE-3*HUD_BYTE_SCALE,X
+        CMPU    #COCKPIT_RESTORE_RAM+46*HUD_BYTE_SCALE
         BLO     restore_attitude
 
         PULS    X
-        LEAX    154*32+12,X
+        LEAX    154*FB_STRIDE+12*HUD_BYTE_SCALE,X
 restore_scanner:
         TST     cockpit_capture
         BNE     capture_scanner
@@ -219,21 +284,29 @@ restore_scanner:
         PULU    D,Y
         STD     ,X++
         STY     ,X++
+        IF TARGET_COCO3
+        PULU    D,Y
+        STD     ,X++
+        STY     ,X++
+        PULU    D,Y
+        STD     ,X++
+        STY     ,X++
+        ENDC
         BRA     restore_scanner_next
 capture_scanner:
-        LDB     #8
+        LDB     #8*HUD_BYTE_SCALE
         BSR     restore_run
 restore_scanner_next:
-        LEAX    24,X
+        LEAX    FB_STRIDE-8*HUD_BYTE_SCALE,X
         CMPU    #COCKPIT_RESTORE_RAM+COCKPIT_RESTORE_SIZE
         BLO     restore_scanner
         RTS
 
 restore_bar:
-        LDB     #5
+        LDB     #5*HUD_BYTE_SCALE
         BRA     restore_run
 restore_indicator:
-        LDB     #1
+        LDB     #HUD_BYTE_SCALE
 restore_run:
         TST     cockpit_capture
         BNE     capture_byte
@@ -338,6 +411,10 @@ reticle_segment:
 reticle_lock:
         TST     <target_lock
         BEQ     reticle_done
+        IF TARGET_COCO3
+        LDA     #COLOR_ORANGE
+        STA     <draw_color
+        ENDC
         LDD     #(CX-10)*256+(CY-10)
         STD     <draw_x1
         LDA     #CX+10
@@ -351,10 +428,17 @@ reticle_lock:
 reticle_observer:
         JSR     undo_flag
         ; Four pixels in the upper-left corner identify observer mode.
+        IF TARGET_COCO3
+        LDA     #COLOR_WHITE
+        STA     FB_WINDOW
+        LDA     #COLOR_ORANGE
+        STA     <draw_color
+        ELSE
         LDX     <back_buf
         LDA     ,X
         ORA     #$F0
         STA     ,X
+        ENDC
         LDA     select_slot
         JSR     observer_slot
         BNE     reticle_done

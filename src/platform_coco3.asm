@@ -5,9 +5,15 @@ platform_run_clock MACRO
         ENDM
 
 GIME_INIT0      EQU $FF90
+GIME_INIT1      EQU $FF91
+GIME_VMODE      EQU $FF98
+GIME_VRES       EQU $FF99
+GIME_BORDER     EQU $FF9A
+GIME_VOFFSET    EQU $FF9D
+GIME_HOFFSET    EQU $FF9F
+GIME_MMU        EQU $FFA0
 GIME_PALETTE    EQU $FFB0
 GMC_BANK        EQU $FF40
-GIME_RAM_VECTORS EQU $FEEE
 
 platform_init:
         platform_detect_6309
@@ -17,8 +23,17 @@ platform_init:
         STA     hw_flags
         LDA     #2
         STA     <lod_level
-        ; CoCo display, fixed mapping, cartridge I/O and constant vector RAM.
-        LDA     #$8C
+        ; Task 0 with the default ROM and low RAM mapping.
+        CLR     GIME_INIT1
+        LDX     #GIME_MMU
+        LDA     #$38
+platform_mmu_init:
+        STA     ,X+
+        INCA
+        CMPA    #$40
+        BLO     platform_mmu_init
+        ; Enable the MMU, standard cartridge I/O and constant vector RAM.
+        LDA     #$CC
         STA     GIME_INIT0
         platform_run_clock
         RTS
@@ -43,6 +58,13 @@ bank_switch:
         JSR     ,X
         CLR     GMC_BANK
         PULS    CC,PC
+bank_map_video_page:
+        LSRA
+        LSRA
+        TFR     A,B
+        INCB
+        STD     GIME_MMU+4
+        RTS
 bank_switch_end:
 
 cockpit_init:
@@ -50,20 +72,26 @@ cockpit_init:
         JSR     call_bank1
         LDA     #1
         STA     cockpit_capture
-        LDX     #FB0
+        LDX     #FB_WINDOW
         JMP     cockpit_copy
 
 init_video:
-        LDX     #platform_palette
-        LDY     #GIME_PALETTE
-platform_palette_next:
-        LDD     ,X++
-        STD     ,Y++
-        CMPY    #GIME_PALETTE+16
-        BLO     platform_palette_next
-        JMP     init_sam_video
+        LDD     #$8011          ; graphics, 1 scanline/row, 192 rows, 64 bytes/row, 2bpp
+        STD     GIME_VMODE
+        CLR     GIME_BORDER
+        CLR     GIME_HOFFSET
+        LDD     #$001B          ; black, cyan
+        STD     GIME_PALETTE
+        LDD     #$263F          ; red-orange, white
+        STD     GIME_PALETTE+2
+        BSR     present_page
+        LDA     #$4C           ; enable native graphics with both pages initialized
+        STA     GIME_INIT0
+        RTS
 
-; Legacy color entries and black/white pairs for both CSS settings.
-platform_palette:
-        FCB     $12,$36,$09,$24,$3F,$1B,$2D,$26
-        FCB     $00,$3F,$00,$3F,$00,$3F,$00,$3F
+present_page:
+        LDD     <front_buf
+        STD     GIME_VOFFSET
+        LDA     <back_buf
+        ; A is the high byte of the page ID. Divide by 4 for the block.
+        JMP     map_video_page

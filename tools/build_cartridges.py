@@ -58,9 +58,9 @@ def finish_cartridge(output):
                 and bank1_start < bank1_image < bank1_end <= 0xFE00
                 and len(raw) == bank0_size + bank1_size,
                 "CoCo 3 bank lengths are inconsistent or overlap the GIME vector page.")
-        require(0x5C00 <= ram_start < ram_end <= 0x8000
+        require(0x2000 == ram_start < ram_end <= 0x4000
                 and bank1_end - bank1_image == ram_end - ram_start,
-                "The Bank 1 RAM image must fit between game buffers and system ROM.")
+                "The Bank 1 RAM image must fit below the disk overlay.")
     else:
         require(bank0_size == len(raw), "The unbanked image length does not match its symbols.")
     require(dp_start == 0x0200 and dp_start < dp_end <= 0x0300
@@ -75,8 +75,7 @@ def finish_cartridge(output):
     require(celestial_end <= reciprocal and reciprocal + 512 <= symbol("DISK_BUFFER"),
             "The generated reciprocal table overlaps celestial state or the disk buffer.")
     undo_base = symbol("UNDO_BASE")
-    require(symbol("OVERLAY_BASE") + 17 * 256 <= undo_base and undo_base + 512 <= 0x5C00
-            and symbol("UNDO_POINTS") + 2 * symbol("UNDO_PTS") <= 256,
+    require(symbol("UNDO_POINTS") + 2 * symbol("UNDO_PTS") <= 256,
             "The two undo pages overlap the disk overlay or exceed their RAM allocation.")
     require(disk_ram == 0x0E00 and disk_ram < disk_end <= ext_end,
             "The copied disk trampoline exceeds its assigned RAM range.")
@@ -91,11 +90,23 @@ def finish_cartridge(output):
             "Arena records or renderer scratch do not match the extended RAM layout.")
     require(dp_start <= kills and kills + 2 == shield_fwd and shield_fwd + 1 == shield_aft < dp_end,
             "Kills and shields must fit in direct-page RAM.")
-    require(fb0 == 0x1000 and fb1 == 0x2800 and fb0 + fb_size == fb1
-            and symbol("god_pages") + 6 <= symbol("COCKPIT_RESTORE_RAM")
-            and symbol("COCKPIT_RESTORE_RAM") + symbol("COCKPIT_RESTORE_SIZE") <= symbol("SCENARIO_BUFFER")
-            and fb1 + fb_size == 0x4000 and hud_size + view_size == fb_size,
-            "The video pages or cockpit bitmap do not match the framebuffer layout.")
+    cockpit_start = symbol("COCKPIT_RESTORE_RAM")
+    cockpit_end = cockpit_start + symbol("COCKPIT_RESTORE_SIZE")
+    if banked:
+        require((fb0, fb1, fb_size, view_size) == (0xC000, 0xC800, 192*64, 144*64)
+                and symbol("FB_WINDOW") == 0x8000 and 2*hud_size + view_size == fb_size,
+                "CoCo 3 pages must fit the 256x192 GIME window and cockpit.")
+        require(ext_end <= undo_base and undo_base + 512 <= cockpit_start
+                and cockpit_end <= ram_start and ram_end <= symbol("OVERLAY_BASE"),
+                "CoCo 3 work RAM overlaps the undo lists, cockpit, or disk overlay.")
+    else:
+        require(fb0 == 0x1000 and fb1 == 0x2800 and fb0 + fb_size == fb1
+                and symbol("god_pages") + 6 <= cockpit_start
+                and cockpit_end <= symbol("SCENARIO_BUFFER")
+                and fb1 + fb_size == 0x4000 and hud_size + view_size == fb_size,
+                "The video pages or cockpit bitmap do not match the framebuffer layout.")
+        require(symbol("OVERLAY_BASE") + 17 * 256 <= undo_base and undo_base + 512 <= 0x5C00,
+                "The undo pages overlap the disk overlay or exceed their RAM allocation.")
 
     if banked:
         banks = raw[:bank0_size], raw[bank0_size:], b"", b""

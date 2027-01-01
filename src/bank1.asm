@@ -21,7 +21,7 @@ bank1_image:
 ; from RAM. Fallback mesh pointers also remain valid while Bank 0 is mapped.
 COLD_PASS       SET 1
 ASSET_PASS      SET 0
-        ORG $6000
+        ORG $2000
 bank1_ram_start:
         INCLUDE "disk.asm"
         INCLUDE "scenario.asm"

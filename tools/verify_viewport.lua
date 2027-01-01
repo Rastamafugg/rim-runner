@@ -6,13 +6,12 @@ for line in io.lines(assert(os.getenv("RIMRUNNER_VERIFY_SYMBOLS"))) do
     local name, value = line:match("^(%w[%w_]*) EQU %$(%x+)")
     if name then sym[name] = tonumber(value, 16) end
 end
+local script_dir = debug.getinfo(1, "S").source:sub(2):match("^(.*[/\\])") or ""
+local framebuffer = dofile(script_dir .. "mame_framebuffer.lua")(mem, sym)
 local function r8(name) return mem:read_u8(assert(sym[name], name)) end
 local function r16(name) return mem:read_u16(assert(sym[name], name)) end
 local function w8(name, v) mem:write_u8(assert(sym[name], name), v) end
 local function w16(name, v) mem:write_u16(assert(sym[name], name), v) end
-local function pixel(page, x, y)
-    return mem:read_u8(page + 32*y + x//8) & (0x80 >> (x%8)) ~= 0
-end
 local function set_u(down)
     for _, field in pairs(machine.ioport.ports[":row2"].fields) do
         if field.mask == 32 then
@@ -31,13 +30,12 @@ local function call(name)
     mem:write_u16(call_pc+3, assert(sym[name],name))
     mem:write_u8(call_pc+1,0)
 end
-local page, tested_pages
+local page, page_base, tested_pages
 local function start_page(p)
     page=p
     w16("back_buf",page)
-    for y=0,143 do
-        for x=0,31 do mem:write_u8(page+32*y+x,0) end
-    end
+    page_base=framebuffer.map(page)
+    for offset=0,sym.VIEW_SIZE-1 do mem:write_u8(page_base+offset,0) end
     expected={}
     if r8("ram_32k")~=0 then
         local list=sym.UNDO_BASE+(page==sym.FB1 and 256 or 0)
@@ -52,14 +50,14 @@ local lines = {
     {127,72,127,72}, {2,8,2,142}, {250,140,250,1}, {15,30,16,29},
     {4,5,14,6}, {4,6,14,5}, {250,143,255,142},
 }
-local function expected_line(e)
+local function expected_line(e, color)
     local x0,y0,x1,y1 = table.unpack(e)
     if x0>x1 then x0,y0,x1,y1=x1,y1,x0,y0 end
     local dx,dy,dir=x1-x0,math.abs(y1-y0),y1<y0 and -1 or 1
     local x,y,major=x0,y0,math.max(dx,dy)
     local err=major//2
     for i=0,major do
-        expected[y*256+x]=true
+        expected[y*256+x]=color
         if dx>=dy then
             x=x+1; err=err-dy
             if err<0 then y=y+dir; err=err+dx end
@@ -72,7 +70,7 @@ end
 local function check_bitmap()
     for y=0,143 do
         for x=0,255 do
-            assert(pixel(page,x,y) == (expected[y*256+x] or false),
+            assert(framebuffer.read_pixel(page_base,x,y) == (expected[y*256+x] or 0),
                 string.format("framebuffer mismatch at %d,%d",x,y))
         end
     end
@@ -86,13 +84,17 @@ local function run_manual()
     line_index=line_index+1
     local e=lines[line_index]
     if e then
-        expected_line(e)
+        local color=sym.draw_color and (line_index%3+1) or 1
+        if sym.draw_color then w8("draw_color",0x55*color) end
+        expected_line(e,color)
         w16("draw_x1",e[1]*256+e[2])
         w16("draw_x2",e[3]*256+e[4])
         check_call=check_bitmap
         call("draw_line")
     elseif line_index==#lines+1 then
-        expected[72*256+35]=true
+        local color=sym.draw_color and 2 or 1
+        if sym.draw_color then w8("draw_color",0x55*color) end
+        expected[72*256+35]=color
         cpu.state.A.value=35
         cpu.state.B.value=72
         check_call=check_bitmap
@@ -168,12 +170,18 @@ local function tick()
             r8("view_top")==b[3] and r8("view_bottom")==b[4],"Viewport bounds are incorrect")
         if mode==2 or mode==3 then
             for _,p in ipairs({sym.FB0,sym.FB1}) do
-                for _,x in ipairs({b[1]-1,b[2]+1}) do
-                    for y=b[3]-1,b[4]+1 do assert(pixel(p,x,y),"Vertical border is broken") end
-                end
-                for _,y in ipairs({b[3]-1,b[4]+1}) do
-                    for x=b[1]-1,b[2]+1 do assert(pixel(p,x,y),"Horizontal border is broken") end
-                end
+                framebuffer.with_page(p, function(base)
+                    for _,x in ipairs({b[1]-1,b[2]+1}) do
+                        for y=b[3]-1,b[4]+1 do
+                            assert(framebuffer.read_pixel(base,x,y)==1,"Vertical border is broken")
+                        end
+                    end
+                    for _,y in ipairs({b[3]-1,b[4]+1}) do
+                        for x=b[1]-1,b[2]+1 do
+                            assert(framebuffer.read_pixel(base,x,y)==1,"Horizontal border is broken")
+                        end
+                    end
+                end)
             end
         end
         if mode==4 then

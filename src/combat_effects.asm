@@ -44,6 +44,10 @@ combat_flash_done:
 ; A fixed world-space burst. Each streak's head and tail move at the same
 ; rate, with a six-frame lag at the tail. Both use the normal edge pipeline.
 render_explosion:
+        IF TARGET_COCO3
+        LDA     #COLOR_WHITE
+        STA     <draw_color
+        ENDC
         LDD     4,X
         CMPD    #(NEAR_Z-30)*16
         BLT     combat_flash_done

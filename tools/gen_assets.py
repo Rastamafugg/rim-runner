@@ -408,7 +408,7 @@ def make_tables():
         + records([(round(cos(i*pi/128) * Q14_ONE), round(sin(i*pi/128) * Q14_ONE))
                    for i in range(16)], "FDB")
         + f"COCKPIT_SIZE EQU {len(bitmap)}\n"
-        + f"COCKPIT_RESTORE_SIZE EQU {len(restore)}\n"
+        + f"COCKPIT_RESTORE_SIZE EQU (1+TARGET_COCO3)*{len(restore)}\n"
         + "        ENDC\n"
         + "        IF ASSET_PASS\n"
         + "cockpit_bitmap:\n" + records(chunks(cockpit_rle(bitmap)))

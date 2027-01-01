@@ -1,4 +1,5 @@
         IF HOT_PASS
+        IFEQ TARGET_COCO3
 ; Shared 1-bit framebuffer setup and SAM page selection.
 init_sam_video:
         STA     SAM_V0_CLR
@@ -21,6 +22,8 @@ sam_page1:
         STA     SAM_F4_SET
         RTS
 
+        ENDC
+
 clear_48 MACRO
         PSHU    D,X,Y
         PSHU    D,X,Y
@@ -37,6 +40,8 @@ clear_48 MACRO
 sync_view_mode:
         IF TARGET_COCO3
         CLR     constellation_end
+        LDA     #COLOR_CYAN
+        STA     <draw_color
         ENDC
         LDX     #pilot_bounds
         LDB     view_size_mode
@@ -70,6 +75,9 @@ view_center:
         BSR     reset_view_page
         PULS    D
         STD     <back_buf
+        IF TARGET_COCO3
+        JSR     map_video_page
+        ENDC
         TST     god_mode
         BNE     view_reset_done
         JMP     cockpit_init
@@ -84,7 +92,12 @@ pilot_bounds:
 
 reset_view_page:
         STD     <back_buf
+        IF TARGET_COCO3
+        JSR     map_video_page
+        LDU     #FB_WINDOW
+        ELSE
         TFR     D,U
+        ENDC
         LBSR    clear_full_page
         IF TARGET_COCO3
         LBSR    undo_select
@@ -130,7 +143,7 @@ undo_select:
         TST     ram_32k
         BEQ     undo_unavailable
         LDA     <back_buf
-        ANDA    #8
+        ANDA    #8              ; bit 3 distinguishes the two page IDs
         LSRA
         LSRA
         LSRA
@@ -150,7 +163,11 @@ clear_viewport:
         BMI     undo_reset
         STA     undo_replay
         STB     undo_replay+1
+        IF TARGET_COCO3
+        CLR     <draw_color
+        ELSE
         COM     <undo_erase
+        ENDC
         LEAU    2,U
 undo_lines:
         TST     undo_replay
@@ -177,7 +194,9 @@ undo_points:
         DEC     undo_replay+1
         BRA     undo_points
 undo_replayed:
+        IFEQ TARGET_COCO3
         CLR     <undo_erase
+        ENDC
         BRA     undo_begin
 undo_reset:
         BSR     clear_rect
@@ -198,7 +217,11 @@ undo_flag_done:
         RTS
 
 clear_rect:
+        IF TARGET_COCO3
+        LDU     #FB_WINDOW
+        ELSE
         LDU     <back_buf
+        ENDC
         TST     <view_left
         BNE     clear_small
         TST     god_mode
@@ -222,6 +245,51 @@ clear_view_loop:
         PULS    U,PC
 
 clear_small:
+        IF TARGET_COCO3
+        LDA     #FB_STRIDE
+        LDB     <view_bottom
+        MUL
+        LEAU    D,U
+        LDA     <view_right
+        LSRA
+        LSRA
+        INCA
+        LEAU    A,U
+        LDA     <view_bottom
+        SUBA    <view_top
+        INCA
+        STA     <clip_code
+        CLRA
+        CLRB
+        TFR     D,X
+        TFR     D,Y
+        LDA     <view_left
+        BITA    #8
+        BEQ     clear_color_compact
+        CLRA
+clear_color_wide_row:
+        clear_48
+        PSHU    D,X
+        LEAU    -12,U
+        DEC     <clip_code
+        BNE     clear_color_wide_row
+        RTS
+clear_color_compact:
+        CLRA
+clear_color_compact_row:
+        PSHU    D,X,Y
+        PSHU    D,X,Y
+        PSHU    D,X,Y
+        PSHU    D,X,Y
+        PSHU    D,X,Y
+        PSHU    D,X,Y
+        PSHU    D
+        PSHU    D
+        LEAU    -24,U
+        DEC     <clip_code
+        BNE     clear_color_compact_row
+        RTS
+        ELSE
         LDA     #32
         LDB     <view_bottom
         MUL
@@ -260,4 +328,5 @@ clear_small_next:
         DEC     <line_count
         BNE     clear_small_row
         RTS
+        ENDC
         ENDC
