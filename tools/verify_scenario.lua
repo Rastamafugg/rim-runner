@@ -182,6 +182,9 @@ local boot, finished, failure, screenshot_frame = false, false, nil, nil
 local fired, damaged = {}, {}
 local steps, held = 0, 0
 local release_position, release_basis
+local sfx_writes, sfx_before = 0, 0
+local sfx_tap = mode == "qship" and memory:install_write_tap(sym.PIA1_A, sym.PIA1_A, "scenario SFX",
+    function() sfx_writes = sfx_writes + 1 end)
 local function observer_safe()
     assert(r8("throttle") == 0 and r8("pitch_rate") == 0 and r8("roll_rate") == 0,
            "Observer inherited throttle or cockpit turn rate")
@@ -193,13 +196,23 @@ end
 
 local function boot_check()
     assert(r8("disk_present") == 1 and r8("cmdr_loaded") == 1, "Hybrid boot failed")
-    if mode == "bad-checksum" then
+    assert(r8("scenario_jiffies") == 0 and r8("scenario_seconds") == 0)
+    assert(r8("scenario_events_fired") == (mode == "qship" and 1 or 0) and r8("scenario_result") == 0)
+    assert(r8("scenario_v2_loaded") == (mode == "qship" and 1 or 0))
+    if mode == "qship" then
+        assert(r8("scenario_active") == 1 and r8("pilot_slot") == 2 and r8("god_mode") == 0)
+        hull(0, 6)
+        hull(2, 0)
+        assert(attr(0, "OBJ_SIDE") == 0 and attr(1, "OBJ_FLAGS") == sym.EMPTY)
+        assert(memory:read_u8(sym.EVENT_RUNNER_BASE) == 0x16, "Event runner entry is missing")
+        state = "possess-sfx"
+    elseif mode == "bad-checksum" or mode == "bad-runner" then
         assert(r8("scenario_active") == 0 and r8("god_mode") == 0 and r8("pilot_slot") == 255)
         viewport(sym.VIEW_H)
         dashboard_dividers(sym.FB0, true)
         dashboard_dividers(sym.FB1, true)
         hull(0, sym.KRAIT_ID)
-        print("Bad RRSN checksum rejected. Hybrid arena retained.")
+        print("Bad " .. mode .. " rejected. Hybrid arena retained.")
         finished = true
     elseif mode == "possessed" then
         assert(r8("scenario_active") == 1 and r8("god_mode") == 0 and r8("pilot_slot") == 2)
@@ -488,8 +501,72 @@ local function camera_checks()
     end
 end
 
+local function qship_checks()
+    local count = r8("scenario_events_fired")
+    if state == "possess-sfx" then
+        assert(count == 1 and sfx_writes > 0 and r8("scenario_result") == 0)
+        place_camera(127, 0, -105)
+        state = "reinforcement"
+    elseif state == "reinforcement" then
+        assert(attr(0, "OBJ_SIDE") == 0, "Zone accepted coordinates across the signed boundary")
+        if r8("scenario_seconds") < 2 then
+            assert(count == 1 and attr(1, "OBJ_FLAGS") == sym.EMPTY)
+            return
+        end
+        assert(r8("scenario_seconds") == 2 and ((r16("jiffy_tick") - r16("scenario_jiffies")) & 0xffff) < 60)
+        hull(1, 4)
+        position(object(1) + sym.OBJ_POS, 22, 4, 72)
+        assert(count == 2 and attr(1, "OBJ_SIDE") == 1 and attr(1, "OBJ_AI_ROLE") == 3)
+        assert(attr(1, "OBJ_HP") == memory:read_u8(memory:read_u16(object(1) + sym.OBJ_HULL) + sym.HULL_HP))
+        sfx_before = sfx_writes
+        place_camera(-105, 0, -105)
+        state = "ambush"
+    elseif state == "ambush" then
+        assert(count == 5 and attr(0, "OBJ_SIDE") == 2 and attr(0, "OBJ_AI_ROLE") == 4)
+        assert(sfx_writes > sfx_before, "Slot-based zone entry did not play its effect")
+        place_camera(4, -7, 0)
+        memory:write_u8(object(1) + sym.OBJ_HP, 1)
+        state = "low-hp"
+    elseif state == "low-hp" then
+        assert(count == 6 and attr(1, "OBJ_AI_ROLE") == 0 and attr(1, "OBJ_FLAGS") == sym.STATION)
+        sfx_before = sfx_writes
+        memory:write_u16(sym.dock_count, 1)
+        state = "docked"
+    elseif state == "docked" then
+        assert(count == 7 and sfx_writes > sfx_before, "Dock action did not play its effect")
+        state = "held-dock"
+    elseif state == "held-dock" then
+        assert(count == 7, "Repeatable rule fired while its trigger stayed true")
+        memory:write_u16(sym.dock_count, 0)
+        state = "undocked"
+    elseif state == "undocked" then
+        assert(count == 7)
+        memory:write_u16(sym.dock_count, 1)
+        state = "redocked"
+    elseif state == "redocked" or state == "steering" then
+        assert(count == 8 and r8("scenario_result") == 0, "Repeatable rule failed to re-arm")
+        state = "steering"
+        local pos = object(0) + sym.OBJ_POS
+        if signed(memory:read_u16(pos), 16) < 256 or signed(memory:read_u16(pos + 2), 16) <= 0 then return end
+        assert(memory:read_u16(pos + 4) > 60*256, "Waypoint has no forward travel")
+        sfx_before = sfx_writes
+        memory:write_u8(object(0) + sym.OBJ_FLAGS, sym.EXPLODING)
+        memory:write_u8(object(0) + sym.OBJ_RESPAWN, 18)
+        state = "victory"
+    elseif state == "victory" then
+        assert(count == 9 and r8("scenario_result") == 1 and sfx_writes > sfx_before)
+        assert(pixel(sym.CX - 17, sym.CY - 12), "Completion marker was not drawn")
+        state = "completed"
+    elseif state == "completed" then
+        assert(count == 9 and r8("scenario_result") == 1, "Completion did not persist")
+        print("RRSN v2 passed all six triggers and actions, repeat arming, waypoint motion and completion.")
+        finished = true
+    end
+end
+
 local function publish()
     steps = steps + 1
+    if mode == "qship" then return qship_checks() end
     assert(steps < 150, "Scenario timed out in " .. state)
     if mode == "camera" then return camera_checks() end
     if state == "duel" then
@@ -642,5 +719,6 @@ emu.register_frame_done(function()
     publish_tap:remove()
     edge_tap:remove()
     vertex_tap:remove()
+    if sfx_tap then sfx_tap:remove() end
     machine:exit()
 end)

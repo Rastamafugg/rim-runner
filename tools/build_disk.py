@@ -11,6 +11,7 @@ SECTORS_PER_TRACK = 18
 TRACKS = 35
 MESH_TRACK, MESH_SECTOR = 1, 2
 SCENARIO_TRACK, SCENARIO_SECTOR = 2, 1
+EVENT_SECTOR, EVENT_SECTORS = 2, 3
 SAVE_TRACK, SAVE_SECTOR = 34, 1
 
 
@@ -57,7 +58,7 @@ def inactive_scenario():
     return data
 
 
-def build_disk(path):
+def build_disk(path, event_runner=None):
     image = bytearray(TRACKS * SECTORS_PER_TRACK * SECTOR_SIZE)
 
     def put(track, sector, data):
@@ -73,6 +74,13 @@ def build_disk(path):
     put(1, 1, header)
     put(MESH_TRACK, MESH_SECTOR, meshes)
     put(SCENARIO_TRACK, SCENARIO_SECTOR, inactive_scenario())
+    if event_runner is not None:
+        capacity = EVENT_SECTORS * SECTOR_SIZE - 2
+        if not 0 < len(event_runner) <= capacity:
+            raise ValueError("The event runner must fit in track 2, sectors 2-4")
+        payload = event_runner.ljust(capacity, b"\0")
+        checksum = (sum(payload) & 0xFFFF) ^ 0x4500
+        put(SCENARIO_TRACK, EVENT_SECTOR, payload + pack(">H", checksum))
     put(SAVE_TRACK, SAVE_SECTOR, starter_save())
     path.write_bytes(image)
     print(f"Wrote {path.name} ({len(image)} bytes), 11 hulls ({len(meshes)} bytes, {sectors} sectors)")
@@ -81,4 +89,6 @@ def build_disk(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    build_disk(parser.parse_args().output)
+    parser.add_argument("--event-runner", type=Path)
+    args = parser.parse_args()
+    build_disk(args.output, args.event_runner.read_bytes() if args.event_runner else None)

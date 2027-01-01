@@ -11,8 +11,9 @@ disk_read_scenario:
         CMPD    #$534E
         BNE     scenario_done
         LDD     SCENARIO_BUFFER+4
+        DECA
         CMPA    #1
-        BNE     scenario_done
+        BHI     scenario_done
         BITB    #2
         BEQ     scenario_done
         TST     disk_desc_size
@@ -22,6 +23,25 @@ disk_read_scenario:
         JSR     disk_checksum
         CMPD    ,X
         BNE     scenario_done
+        LDA     SCENARIO_BUFFER+4
+        LSRA
+        BCS     scenario_enable
+        LDA     #3
+        STA     disk_mesh_left
+        LDD     #$0202
+        LDX     #EVENT_STAGE
+        JSR     disk_read_run
+        BCS     scenario_done
+        LDX     #EVENT_STAGE
+        LDY     #EVENT_RUNNER_END-EVENT_RUNNER_BASE-2
+        JSR     disk_checksum
+        EORA    #$45            ; distinguish overlay from unformatted sectors
+        CMPD    ,X
+        BNE     scenario_done
+        LDA     #TARGET_COCO3
+        JSR     EVENT_INSTALL
+        INC     scenario_v2_loaded
+scenario_enable:
         INC     scenario_active
 scenario_done:
         RTS
@@ -35,6 +55,10 @@ scenario_init:
         STB     player_side
         TST     scenario_active
         BEQ     scenario_done
+        TST     scenario_v2_loaded
+        BEQ     scenario_camera
+        JSR     EVENT_RESET
+scenario_camera:
         LDX     #SCENARIO_BUFFER+8
         JSR     observer_place
         LDA     ,X
@@ -44,6 +68,22 @@ scenario_init:
         LDU     #objects
         LDX     #SCENARIO_BUFFER+16
 scenario_slot:
+        BSR     scenario_bind_slot
+        LEAX    16,X
+        LEAU    OBJ_SIZE,U
+        CMPU    #object_centers
+        BLO     scenario_slot
+        LDA     SCENARIO_BUFFER+5
+        ANDA    #1
+        STA     god_mode
+        LBNE    god_frame_battlefield
+        LDA     SCENARIO_BUFFER+6
+        BSR     observer_slot
+        LBNE    scenario_done
+        LBRA    observer_take
+
+; X is a packed scenario slot record, U is the destination object.
+scenario_bind_slot:
         LDA     #EMPTY
         STA     OBJ_FLAGS,U
         LDA     ,X
@@ -92,20 +132,9 @@ scenario_position:
         LEAY    OBJ_POS,U
         LDB     #6
         BSR     copy_bytes
-        PULS    X
+        PULS    X,PC
 scenario_next:
-        LEAX    16,X
-        LEAU    OBJ_SIZE,U
-        CMPU    #object_centers
-        BLO     scenario_slot
-        LDA     SCENARIO_BUFFER+5
-        ANDA    #1
-        STA     god_mode
-        LBNE    god_frame_battlefield
-        LDA     SCENARIO_BUFFER+6
-        BSR     observer_slot
-        LBNE    scenario_done
-        LBRA    observer_take
+        RTS
 
 ; X source, Y destination, B byte count.
 copy_bytes:

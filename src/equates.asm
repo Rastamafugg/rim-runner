@@ -80,6 +80,7 @@ ROLE_STATION    EQU 0
 ROLE_COMBAT     EQU 1
 ROLE_ESCORT     EQU 2
 ROLE_STATIC     EQU 3
+ROLE_WAYPOINT   EQU 4
 VERT_SIZE       EQU 11
 VERT_STATUS     EQU 4
 VERT_CAM        EQU 5
@@ -416,7 +417,15 @@ yaw_mode        EQU game_minute+2
 dock_frames     EQU yaw_mode+1
 dock_count      EQU dock_frames+1 ; 16-bit tally, preserved through breach
 hw_flags        EQU dock_count+2
-celestial_ram_end EQU hw_flags+1
+scenario_v2_loaded EQU hw_flags+1
+scenario_jiffies EQU scenario_v2_loaded+1 ; last accounted VSYNC (word)
+scenario_seconds EQU scenario_jiffies+2
+scenario_events_fired EQU scenario_seconds+1
+scenario_result EQU scenario_events_fired+1
+event_api       EQU undo_ptr+2       ; imported game routine table, after video state
+event_waypoints EQU event_api+2      ; three XYZ records and validity bytes
+event_spawn     EQU event_waypoints+12 ; v1 slot record scratch (10 used)
+celestial_ram_end EQU event_spawn+10
 
 DISK_READBACK   EQU $0900
 reciprocal_z    EQU $0B00
@@ -434,5 +443,12 @@ ext_end         EQU constellation_cache+2*24
 ext_end         EQU disk_ram_end
         ENDC
 OVERLAY_BASE    EQU $4000
+EVENT_RUNNER_BASE EQU $4800
+EVENT_RUNNER_END EQU $4B00
+EVENT_STAGE     EQU $5400
+EVENT_MESH_TAIL EQU $5700
+EVENT_STEER     EQU EVENT_RUNNER_BASE+3
+EVENT_RESET     EQU EVENT_RUNNER_BASE+6
+EVENT_INSTALL   EQU EVENT_STAGE
 HULL_COUNT      EQU 11
 KRAIT_ID        EQU 2

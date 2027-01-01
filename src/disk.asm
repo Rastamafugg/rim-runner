@@ -80,17 +80,12 @@ disk_copy_shim:
         STD     disk_mesh_sum
         LDD     DISK_DIRECTORY+DIR_MESH
         LDX     #OVERLAY_BASE
-disk_load_mesh_sector:
-        PSHS    D,X
-        JSR     disk_read_sector
-        PULS    D,X
+        BSR     disk_read_run
         BCS     disk_init_done
-        LEAX    256,X
-        INCB
-        DEC     disk_mesh_left
-        BNE     disk_load_mesh_sector
         JSR     disk_validate_meshes
         BCS     disk_init_done
+        INC     disk_present
+        JSR     disk_read_scenario
         LDD     MESH_TABLE+6*KRAIT_ID+2
         ADDD    #OVERLAY_BASE
         STD     disk_hull
@@ -102,13 +97,23 @@ disk_load_mesh_sector:
         SUBD    #HULL_SIZE
 disk_bind_hull:
         STD     disk_hull_desc
-        INC     disk_present
-        JSR     disk_read_scenario
         JMP     disk_load_record
 disk_ram_missing:
         PULS    A,B
         STB     OVERLAY_BASE
 disk_init_done:
+        RTS
+
+; Read disk_mesh_left consecutive sectors starting at D, into X.
+disk_read_run:
+        PSHS    D,X
+        JSR     disk_read_sector
+        PULS    D,X
+        BCS     disk_init_done
+        LEAX    256,X
+        INCB
+        DEC     disk_mesh_left
+        BNE     disk_read_run
         RTS
 
 disk_read_directory:
@@ -191,37 +196,37 @@ disk_mesh_validate_row:
         LDX     disk_mesh_row
         LDA     ,X
         CMPA    disk_mesh_id
-        LBNE    disk_bad_format
+        BNE     disk_mesh_bad_row
         TST     1,X
-        LBNE    disk_bad_format
+        BNE     disk_mesh_bad_row
         LDD     2,X
         CMPD    disk_mesh_size
-        LBHS    disk_bad_format
+        BHS     disk_mesh_bad_row
         ADDD    #OVERLAY_BASE
         PSHS    U
         CMPD    ,S++
-        LBNE    disk_bad_format
+        BNE     disk_mesh_bad_row
         LEAY    3,U
         CMPY    disk_mesh_end
-        LBHI    disk_bad_format
+        BHI     disk_mesh_bad_row
         LDD     4,X
         CMPD    disk_mesh_size
-        LBHS    disk_bad_format
+        BHS     disk_mesh_bad_row
         LEAX    D,U
         STX     disk_transfer_buffer
         CMPX    disk_mesh_end
-        LBHI    disk_bad_format
+        BHI     disk_mesh_bad_row
         LDA     ,U+
         CMPA    #4
-        LBLO    disk_bad_format
+        BLO     disk_mesh_bad_row
         CMPA    #MAX_VERTICES
-        LBHI    disk_bad_format
+        BHI     disk_mesh_bad_row
         STA     disk_vertices
         LDA     ,U+
         CMPA    #4
-        LBLO    disk_bad_format
+        BLO     disk_mesh_bad_row
         CMPA    #16
-        LBHI    disk_bad_format
+        BHI     disk_mesh_bad_row
         STA     disk_faces
         LDB     ,U+
         STB     disk_edges
@@ -230,14 +235,16 @@ disk_mesh_validate_row:
         ADDA    #2
         SUBA    ,S+
         CMPA    #4
-        LBLO    disk_bad_format
+        BLO     disk_mesh_bad_row
         CMPA    #16
-        LBHI    disk_bad_format
+        BHI     disk_mesh_bad_row
         CMPA    disk_vertices
-        LBHI    disk_bad_format
+        BHI     disk_mesh_bad_row
         BEQ     disk_mesh_hull_vertices
         TST     disk_detail_format
-        LBEQ    disk_bad_format
+        BNE     disk_mesh_hull_vertices
+disk_mesh_bad_row:
+        LBRA    disk_bad_format
 disk_mesh_hull_vertices:
         DECA
         LDB     #VERT_SIZE
@@ -269,7 +276,7 @@ disk_mesh_check_end:
         LDB     disk_desc_size
         LEAY    B,Y
         CMPY    disk_transfer_buffer
-        LBNE    disk_bad_format
+        BNE     disk_mesh_bad_descriptor
         LDA     disk_vertices
         DECA
         LDB     #VERT_SIZE
@@ -280,10 +287,10 @@ disk_mesh_validate_edge:
         BSR     disk_validate_edge_vertices
         LDA     ,U+
         CMPA    disk_faces
-        LBHS    disk_bad_format
+        BHS     disk_mesh_bad_descriptor
         LDA     ,U+
         CMPA    disk_faces
-        LBHS    disk_bad_format
+        BHS     disk_mesh_bad_descriptor
         DEC     disk_edges
         BNE     disk_mesh_validate_edge
         TST     disk_detail_format
@@ -298,7 +305,7 @@ disk_validate_detail_edge:
         CMPA    #$FF
         BEQ     disk_detail_next
         CMPA    disk_faces
-        LBHS    disk_bad_format
+        BHS     disk_mesh_bad_descriptor
 disk_detail_next:
         DEC     disk_edges
         BNE     disk_validate_detail_edge
@@ -306,15 +313,18 @@ disk_validate_descriptor:
         TST     disk_desc_size
         BEQ     disk_mesh_next_row
         LDA     HULL_RADIUS,U
-        LBEQ    disk_bad_format
+        BEQ     disk_mesh_bad_descriptor
         CMPA    #36
-        LBHI    disk_bad_format
+        BHI     disk_mesh_bad_descriptor
         LDA     HULL_TURN,U
         CMPA    #15
-        LBHI    disk_bad_format
+        BHI     disk_mesh_bad_descriptor
         LDA     HULL_FLAGS,U
         ANDA    #$F0
-        LBNE    disk_bad_format
+        BEQ     disk_mesh_descriptor_end
+disk_mesh_bad_descriptor:
+        LBRA    disk_bad_format
+disk_mesh_descriptor_end:
         LEAU    HULL_SIZE,U
 disk_mesh_next_row:
         LDX     disk_mesh_row

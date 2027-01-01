@@ -1,0 +1,121 @@
+{
+  "version": 2,
+  "start_in_god_mode": true,
+  "pilot_slot": 255,
+  "player_side": 1,
+  "position": [
+    0,
+    0,
+    -24
+  ],
+  "throttle": 0,
+  "slots": [
+    {
+      "hull_id": 6,
+      "side": 0,
+      "ai_role": 1,
+      "hp": 2,
+      "position": [
+        0,
+        0,
+        38
+      ]
+    },
+    {
+      "hull_id": 255,
+      "side": 0,
+      "ai_role": 0,
+      "hp": 0,
+      "position": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "hull_id": 0,
+      "side": 1,
+      "ai_role": 3,
+      "hp": 0,
+      "position": [
+        -40,
+        0,
+        -20
+      ]
+    }
+  ],
+  "zones": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "radius": 12
+    }
+  ],
+  "events": [
+    {
+      "enabled": true,
+      "repeatable": false,
+      "trigger_type": 3,
+      "trigger_arg0": 255,
+      "trigger_arg1": 0,
+      "action_type": 2,
+      "action_slot": 0,
+      "action_arg0": 2,
+      "action_arg1": 0,
+      "position": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "enabled": true,
+      "repeatable": false,
+      "trigger_type": 3,
+      "trigger_arg0": 255,
+      "trigger_arg1": 0,
+      "action_type": 4,
+      "action_slot": 3,
+      "action_arg0": 0,
+      "action_arg1": 0,
+      "position": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "enabled": true,
+      "repeatable": false,
+      "trigger_type": 0,
+      "trigger_arg0": 4,
+      "trigger_arg1": 0,
+      "action_type": 0,
+      "action_slot": 1,
+      "action_arg0": 5,
+      "action_arg1": 6,
+      "position": [
+        48,
+        0,
+        72
+      ]
+    },
+    {
+      "enabled": true,
+      "repeatable": false,
+      "trigger_type": 1,
+      "trigger_arg0": 0,
+      "trigger_arg1": 0,
+      "action_type": 5,
+      "action_slot": 1,
+      "action_arg0": 0,
+      "action_arg1": 0,
+      "position": [
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}

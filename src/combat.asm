@@ -93,6 +93,14 @@ update_hostile:
         DEC     OBJ_MUZZLE,U
 hostile_role:
         LDA     OBJ_AI_ROLE,U
+        CMPA    #ROLE_WAYPOINT
+        BNE     hostile_normal_role
+        TST     scenario_v2_loaded
+        BNE     hostile_waypoint
+        RTS
+hostile_waypoint:
+        JMP     EVENT_STEER
+hostile_normal_role:
         CMPA    #ROLE_COMBAT
         BEQ     hostile_combat
         CMPA    #ROLE_ESCORT

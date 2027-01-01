@@ -1,0 +1,98 @@
+{
+  "version": 2,
+  "start_in_god_mode": true,
+  "pilot_slot": 255,
+  "player_side": 1,
+  "position": [
+    0,
+    0,
+    -75
+  ],
+  "throttle": 0,
+  "slots": [
+    {
+      "hull_id": 3,
+      "side": 1,
+      "ai_role": 3,
+      "hp": 0,
+      "position": [
+        -32,
+        0,
+        -52
+      ]
+    },
+    {
+      "hull_id": 8,
+      "side": 1,
+      "ai_role": 0,
+      "hp": 0,
+      "position": [
+        0,
+        0,
+        83
+      ]
+    },
+    {
+      "hull_id": 255,
+      "side": 0,
+      "ai_role": 0,
+      "hp": 0,
+      "position": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "zones": [],
+  "events": [
+    {
+      "enabled": true,
+      "repeatable": false,
+      "trigger_type": 0,
+      "trigger_arg0": 0,
+      "trigger_arg1": 0,
+      "action_type": 3,
+      "action_slot": 0,
+      "action_arg0": 0,
+      "action_arg1": 0,
+      "position": [
+        0,
+        0,
+        20
+      ]
+    },
+    {
+      "enabled": true,
+      "repeatable": false,
+      "trigger_type": 0,
+      "trigger_arg0": 3,
+      "trigger_arg1": 0,
+      "action_type": 0,
+      "action_slot": 2,
+      "action_arg0": 2,
+      "action_arg1": 6,
+      "position": [
+        42,
+        0,
+        55
+      ]
+    },
+    {
+      "enabled": true,
+      "repeatable": false,
+      "trigger_type": 1,
+      "trigger_arg0": 0,
+      "trigger_arg1": 0,
+      "action_type": 5,
+      "action_slot": 2,
+      "action_arg0": 0,
+      "action_arg1": 0,
+      "position": [
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}

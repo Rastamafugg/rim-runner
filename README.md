@@ -19,10 +19,12 @@ Requires Python 3 and `lwasm` (lwtools 4.24) in WSL.
 ```
 
 The default builds both cartridges and their shared `build/rimrunner.dsk`. Use
-`-Target coco2` or `-Target coco3` for a single platform. CoCo 1/2 builds emit a flat
-16 KiB `build/rimrunner-coco2.ccc` and `.rom` and update the legacy `build/rimrunner.*`
-files. CoCo 3 builds emit a four-bank, 64 KiB `build/rimrunner-coco3.rom` for the Game
-Master Cartridge. Both targets emit matching `.lst`, `.map`, and `.sym` files.
+`-Target coco2` or `-Target coco3` for a single platform. CoCo 1/2 builds emit an
+unpadded `build/rimrunner-coco2.ccc` and a padded 16 KiB `.rom`, and update the legacy
+`build/rimrunner.*` files. CoCo 3 builds emit a four-bank, 64 KiB
+`build/rimrunner-coco3.rom` for the Game Master Cartridge. Both targets emit matching
+`.lst`, `.map`, and `.sym` files. The shared disk includes the
+[RRSN v2 scenario event runner](docs/scenario-format.md).
 
 ## Run in MAME
 ```powershell

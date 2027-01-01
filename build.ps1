@@ -5,7 +5,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-# The shared WSL builder assembles and pads the cartridge banks and builds the disk.
+# The shared WSL builder assembles the cartridges and the disk event runner.
 $linuxRoot = & wsl wslpath -a -u ($PSScriptRoot.Replace('\', '/'))
 if ($LASTEXITCODE -ne 0 -or -not $linuxRoot) {
     throw 'Unable to resolve the project directory in WSL.'

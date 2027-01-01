@@ -75,6 +75,10 @@ clear_bolt:
         RTS
 
 scene_update:
+        TST     scenario_v2_loaded
+        BEQ     scene_update_timers
+        JSR     EVENT_RUNNER_BASE
+scene_update_timers:
         TST     impact_frames
         BEQ     scene_impulse_timer
         DEC     impact_frames
@@ -685,7 +689,11 @@ object_draw_loop:
         CLR     frustum_inside
         JSR     render_bolts
         TST     god_mode
-        BNE     scene_done
+        BEQ     scene_pilot_feedback
+        TST     scenario_result
+        LBNE    render_flight_feedback
+        RTS
+scene_pilot_feedback:
         IF TARGET_COCO3
         LDA     #COLOR_WHITE
         STA     <draw_color
@@ -1488,10 +1496,13 @@ dust_seeds:
         FCB     83,53,153,-49,69,183,25,-89,212,-121,-52,248
 
 render_flight_feedback:
+        LDB     scenario_result
+        BNE     render_status_lines
         LDA     dock_frames
         BEQ     render_impact_feedback
-        LDX     #dock_flash_lines
         LDB     #4
+render_status_lines:
+        LDX     #dock_flash_lines
         JSR     draw_feedback_lines
 render_impact_feedback:
         LDA     impact_frames

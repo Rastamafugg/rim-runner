@@ -50,16 +50,27 @@ image = bytearray((build / "rimrunner.dsk").read_bytes())
 offset = 2 * 18 * 256
 assert image[offset:offset+8] == b"RRSN\x01\x00\xff\x01"
 
-def write(mode, flags, pilot, throttle, objects, bad_checksum=False):
+def write(mode, flags, pilot, throttle, objects, bad_checksum=False, zones=(), events=(), bad_runner=False):
     record = bytearray(256)
-    struct.pack_into(">4sBBBBhhhbB", record, 0, b"RRSN", 1, flags, pilot, 1,
+    struct.pack_into(">4sBBBBhhhbB", record, 0, b"RRSN", 2 if events else 1, flags, pilot, 1,
                      -14*256 + 64, 0, -11*256, throttle, 0)
     for slot, (hull, side, role, hp, x, y, z) in enumerate(objects):
         struct.pack_into(">BBBBhhh", record, 16 + slot * 16, hull, side, role,
                          hp, x*256, y*256, z*256)
+    if events:
+        record[64:66] = bytes((len(zones), len(events)))
+        for i, zone in enumerate(zones):
+            struct.pack_into(">bbbB", record, 66 + 4*i, *zone)
+        for i, rule in enumerate(events):
+            struct.pack_into(">8BbbbB", record, 82 + 12*i, *rule, 0)
+    elif mode == "possessed":
+        record[64:254] = bytes([255])*190  # v1 ignores the entire extension
     struct.pack_into(">H", record, 254, (sum(record) + bad_checksum) & 0xffff)
     image[offset:offset+256] = record
-    (build / f"verify_scenario_{mode}.dsk").write_bytes(image)
+    fixture = bytearray(image)
+    if bad_runner:
+        fixture[offset + 256 + 50] ^= 1
+    (build / f"verify_scenario_{mode}.dsk").write_bytes(fixture)
 
 duel = [(4, 1, 1, 0, 0, 0, 15), (0, 2, 1, 1, 0, 0, 95),
         (8, 0, 0, 0, -47, 14, 98)]
@@ -69,6 +80,23 @@ write("camera", 3, 255, 0, [(4, 1, 3, 0, -18, 0, 0),
 write("possessed", 2, 2, -2, [(255, 0, 0, 0, 0, 0, 0),
       (255, 0, 0, 0, 0, 0, 0), (0, 2, 3, 5, 4, -7, 56)])
 write("bad-checksum", 3, 255, 0, duel, bad_checksum=True)
+
+qship = [(6, 0, 3, 2, 0, 0, 60), (255, 0, 0, 0, 0, 0, 0),
+         (0, 1, 3, 5, 4, -7, 0)]
+zones = [(-105, 0, -105, 3)]
+events = [
+    (3, 0, 2, 0, 0, 1, 4, 13, 22, 4, 72),   # Viper, friendly/static/default HP
+    (1, 3, 255, 0, 2, 0, 2, 0, 0, 0, 0),   # Ambush flips the shuttle hostile
+    (1, 3, 255, 0, 3, 0, 0, 0, 30, 10, 75), # Same entry assigns its waypoint
+    (1, 1, 0, 0, 5, 1, 0, 0, 0, 0, 0),     # Victory on shuttle destruction
+    (1, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0),     # Low HP changes Viper role
+    (5, 4, 0, 0, 4, 4, 0, 0, 0, 0, 0),     # Each rising dock condition clicks
+    (1, 5, 2, 0, 4, 1, 0, 0, 0, 0, 0),     # Possession plays hit SFX
+    (1, 3, 2, 0, 4, 0, 0, 0, 0, 0, 0),     # Possessed slot counts as a zone entity
+    (0, 0, 0, 0, 5, 2, 0, 0, 0, 0, 0),     # Disabled defeat
+]
+write("qship", 2, 2, 0, qship, zones=zones, events=events)
+write("bad-runner", 2, 2, 0, qship, zones=zones, events=events, bad_runner=True)
 "@
 $fixture | & python -B - $buildDir
 if ($LASTEXITCODE -ne 0) { throw 'Scenario fixtures failed to build.' }
@@ -79,7 +107,7 @@ $previousScreenshot = $env:RIMRUNNER_SCENARIO_SCREENSHOT
 try {
     $env:RIMRUNNER_VERIFY_SYMBOLS = Join-Path $buildDir "rimrunner-$target.sym"
     $env:RIMRUNNER_SCENARIO_SCREENSHOT = $screenshotName
-    foreach ($mode in @('observer', 'camera', 'possessed', 'bad-checksum')) {
+    foreach ($mode in @('observer', 'camera', 'possessed', 'bad-checksum', 'qship', 'bad-runner')) {
         $env:RIMRUNNER_SCENARIO_MODE = $mode
         $arguments = @(
             $Machine, '-rompath', $RomPath, '-ramsize', $ram,

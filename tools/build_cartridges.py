@@ -6,17 +6,79 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 
 BANK_SIZE = 16 * 1024
 CARTRIDGE_BASE = 0xC000
+ROM_LIMIT = 0xFF00
+EVENT_SYMBOLS = """
+EVENT_RUNNER_BASE EVENT_STAGE EVENT_MESH_TAIL OVERLAY_BASE HULL_COUNT
+disk_mesh_end SCENARIO_BUFFER jiffy_tick scenario_jiffies scenario_seconds
+scenario_result scenario_events_fired event_api event_waypoints event_spawn
+dock_count god_mode pilot_slot objects OBJ_SIZE OBJ_FLAGS OBJ_HP EMPTY
+EXPLODING RESPAWNING POSSESSED N_OBJECTS OBJ_POS ship_pos ROLE_WAYPOINT
+OBJ_AI_ROLE OBJ_SWEEP STATION PEELING SIDE_HOSTILE OBJ_SIDE player_side
+ai_delta OBJ_VEL
+""".split()
+EVENT_IMPORTS = {
+    "bind": "scenario_bind_slot", "steer": "hostile_steer",
+    "laser": "laser_sound", "hit": "hit_sound", "explosion": "explosion_sound",
+    "dock": "dock_sound", "click": "easy_mode_sound",
+}
 
 
-def finish_cartridge(output):
-    symbols = {
+def read_symbols(output):
+    return {
         name: int(value, 16)
         for name, value in re.findall(r"^(\S+) EQU \$([\da-fA-F]{4})$", (output.with_suffix(".sym")).read_text(), re.M)
     }
+
+
+def assemble(project, source, options):
+    result = subprocess.run(
+        ["lwasm", "--6809", "--format=raw", *options, source],
+        cwd=project / "src", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+    )
+    print(result.stdout, end="", flush=True)
+    if result.returncode:
+        sys.exit(result.returncode)
+    if re.search(r"\bwarning\b", result.stdout, re.IGNORECASE):
+        sys.exit("lwasm warnings fail the build.")
+
+
+def build_event_runner(project, build, platforms):
+    common = platforms["coco2"]
+    equates = ["        SETDP $02"]
+    for name in EVENT_SYMBOLS:
+        value = common[name]
+        if value != platforms["coco3"][name]:
+            sys.exit(f"Scenario overlay requires a common address or value for {name}.")
+        equates.append(f"{name} EQU ${value:04X}")
+    for platform, symbols in platforms.items():
+        for alias, name in EVENT_IMPORTS.items():
+            equates.append(f"c{platform[-1]}_{alias} EQU ${symbols[name]:04X}")
+    with TemporaryDirectory() as temp:
+        Path(temp, "scenario_imports.asm").write_text("\n".join(equates) + "\n")
+        overlay = build / "scenario_events"
+        assemble(project, "scenario_events.asm", [
+            f"-I{temp}", f"--output={overlay}.bin",
+            f"--symbol-dump={overlay}.sym", f"--list={overlay}.lst",
+        ])
+    symbols = read_symbols(overlay)
+    size = overlay.with_suffix(".bin").stat().st_size
+    runtime_size = symbols["event_end_image"] - common["EVENT_RUNNER_BASE"]
+    if (not 0 < size <= 766
+            or not common["EVENT_RUNNER_BASE"] < symbols["event_end_image"] <= common["EVENT_RUNNER_END"]
+            or runtime_size != size - (symbols["event_install_end"] - common["EVENT_STAGE"])
+            or symbols["event_install"] != common["EVENT_INSTALL"]
+            or not common["EVENT_STAGE"] + 768 <= common["EVENT_MESH_TAIL"] <= 0x8000 - 17 * 256):
+        sys.exit("Scenario overlay or relocated meshes exceed their assigned RAM region.")
+    print(f"Scenario overlay: {size} bytes on disk, {runtime_size} bytes installed at $4800.")
+
+
+def finish_cartridge(output):
+    symbols = read_symbols(output)
 
     def symbol(name):
         if name not in symbols:
@@ -47,7 +109,7 @@ def finish_cartridge(output):
     fb0, fb1, fb_size, view_size = map(symbol, ("FB0", "FB1", "FB_SIZE", "VIEW_SIZE"))
     hud_size = symbol("COCKPIT_SIZE")
 
-    require(entry == CARTRIDGE_BASE and entry < rom_end <= 0xFF00,
+    require(entry == CARTRIDGE_BASE and entry < rom_end <= ROM_LIMIT,
             "Bank 0 must occupy a contiguous range within $C000-$FEFF.")
     if banked:
         bank1_start, bank1_end, bank1_image = map(symbol, ("bank1_start", "bank1_end", "bank1_image"))
@@ -74,6 +136,10 @@ def finish_cartridge(output):
     reciprocal = symbol("reciprocal_z")
     require(celestial_end <= reciprocal and reciprocal + 512 <= symbol("DISK_BUFFER"),
             "The generated reciprocal table overlaps celestial state or the disk buffer.")
+    require(symbol("scenario_result") < symbol("undo_replay")
+            and symbol("undo_ptr") + 2 <= symbol("event_api")
+            and symbol("event_spawn") + 10 <= celestial_end,
+            "Scenario state overlaps video or reciprocal table RAM.")
     undo_base = symbol("UNDO_BASE")
     require(symbol("UNDO_POINTS") + 2 * symbol("UNDO_PTS") <= 256,
             "The two undo pages overlap the disk overlay or exceed their RAM allocation.")
@@ -107,6 +173,8 @@ def finish_cartridge(output):
                 "The video pages or cockpit bitmap do not match the framebuffer layout.")
         require(symbol("OVERLAY_BASE") + 17 * 256 <= undo_base and undo_base + 512 <= 0x5C00,
                 "The undo pages overlap the disk overlay or exceed their RAM allocation.")
+        require(undo_base + 512 <= symbol("EVENT_STAGE"),
+                "The staging buffer overlaps the undo pages.")
 
     if banked:
         banks = raw[:bank0_size], raw[bank0_size:], b"", b""
@@ -115,7 +183,8 @@ def finish_cartridge(output):
             print(f"Bank {index}: {len(bank)} used, {BANK_SIZE - len(bank)} free bytes.")
     else:
         rom = raw.ljust(BANK_SIZE, b"\xff")
-        output.with_suffix(".ccc").write_bytes(rom)
+        output.with_suffix(".ccc").write_bytes(raw)
+        print(f"CoCo 2 CCC: {len(raw)} bytes, {ROM_LIMIT - rom_end} free bytes below $FF00.")
     output.with_suffix(".rom").write_bytes(rom)
     raw_path.unlink()
     print(f"lwasm 4.24 assembled {len(raw)} bytes with zero warnings. Cartridge size: {len(rom)} bytes.")
@@ -137,28 +206,26 @@ def main():
         sys.exit(f"This build requires lwasm 4.24. Found {version}.")
 
     targets = ("coco2", "coco3") if args.target == "all" else (args.target,)
-    for target in targets:
-        output = build / f"rimrunner-{target}"
-        result = subprocess.run(
-            ["lwasm", "--6809", "--format=raw", f"-DTARGET_COCO3={int(target == 'coco3')}",
-             f"--output={output}.raw", f"--list={output}.lst", f"--map={output}.map",
-             f"--symbol-dump={output}.sym", "--symbols", "main.asm"],
-            cwd=project / "src", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-        )
-        print(f"{target} build", flush=True)
-        print(result.stdout, end="", flush=True)
-        if result.returncode:
-            sys.exit(result.returncode)
-        if re.search(r"\bwarning\b", result.stdout, re.IGNORECASE):
-            sys.exit("lwasm warnings fail the build.")
-        finish_cartridge(output)
-        sys.stdout.flush()
-        if target == "coco2":
-            for extension in ("rom", "ccc", "sym", "lst", "map"):
-                shutil.copyfile(output.with_suffix(f".{extension}"), build / f"rimrunner.{extension}")
+    platforms = {}
+    with TemporaryDirectory() as temp:
+        for target in ("coco2", "coco3"):
+            output = (build if target in targets else Path(temp)) / f"rimrunner-{target}"
+            print(f"{target} build" if target in targets else f"{target} overlay imports", flush=True)
+            assemble(project, "main.asm", [
+                f"-DTARGET_COCO3={int(target == 'coco3')}", f"--output={output}.raw",
+                f"--list={output}.lst", f"--map={output}.map", f"--symbol-dump={output}.sym", "--symbols",
+            ])
+            platforms[target] = read_symbols(output)
+            if target in targets:
+                finish_cartridge(output)
+            if target == "coco2" and target in targets:
+                for extension in ("rom", "ccc", "sym", "lst", "map"):
+                    shutil.copyfile(output.with_suffix(f".{extension}"), build / f"rimrunner.{extension}")
+    build_event_runner(project, build, platforms)
 
     disk = build / "rimrunner.dsk"
-    subprocess.run([sys.executable, "-B", str(project / "tools/build_disk.py"), str(disk)], check=True)
+    subprocess.run([sys.executable, "-B", str(project / "tools/build_disk.py"), str(disk),
+                    "--event-runner", str(build / "scenario_events.bin")], check=True)
     if disk.stat().st_size != 161280:
         sys.exit("Disk image generation failed.")
 
