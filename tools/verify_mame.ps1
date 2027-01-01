@@ -20,7 +20,7 @@ if (-not (Test-Path -LiteralPath $RomPath -PathType Container)) {
     throw "MAME ROM directory not found: $RomPath"
 }
 
-& (Join-Path $projectRoot 'build.ps1')
+& (Join-Path $projectRoot 'build.ps1') -Target coco2
 if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) {
     throw "Build failed with exit code $LASTEXITCODE."
 }
@@ -45,7 +45,7 @@ foreach ($binding in $bindingChecks) {
     }
 }
 
-$screenshotNames = @('verify_boot.png', 'verify_flight.png', 'verify_laser.png', 'verify_combat.png', 'verify_shields.png', 'verify_bolts.png')
+$screenshotNames = @('verify_boot.png', 'verify_flight.png', 'verify_laser.png', 'verify_combat.png', 'verify_shields.png', 'verify_bolts.png', 'verify_muzzle.png', 'verify_impulse.png', 'verify_collision.png', 'verify_mass_lock.png', 'verify_details_front.png', 'verify_details_rear.png')
 $screenshotPaths = @($screenshotNames | ForEach-Object { Join-Path $buildDir $_ })
 foreach ($screenshotPath in $screenshotPaths) {
     $resolvedScreenshot = [IO.Path]::GetFullPath($screenshotPath)
@@ -63,7 +63,7 @@ $mameArguments = @(
     '-video', 'none'
     '-sound', 'none'
     '-nothrottle'
-    '-seconds_to_run', '35'
+    '-seconds_to_run', '75'
     '-autoboot_delay', '0'
     '-autoboot_script', $luaPath
     '-snapshot_directory', $buildDir
@@ -73,7 +73,9 @@ $mameArguments = @(
 
 $previousPreference = $ErrorActionPreference
 $previousSymbolPath = $env:RIMRUNNER_VERIFY_SYMBOLS
+$previousDocking = $env:RIMRUNNER_VERIFY_DOCKING
 try {
+    $env:RIMRUNNER_VERIFY_DOCKING = Join-Path $PSScriptRoot 'verify_docking.lua'
     $env:RIMRUNNER_VERIFY_SYMBOLS = $symbolPath
     $ErrorActionPreference = 'Continue'
     $mameOutput = & $MamePath @mameArguments 2>&1
@@ -81,6 +83,7 @@ try {
 } finally {
     $ErrorActionPreference = $previousPreference
     $env:RIMRUNNER_VERIFY_SYMBOLS = $previousSymbolPath
+    $env:RIMRUNNER_VERIFY_DOCKING = $previousDocking
 }
 $mameOutput | ForEach-Object { Write-Output $_ }
 if ($mameExitCode -ne 0) {

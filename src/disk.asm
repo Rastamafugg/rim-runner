@@ -1,3 +1,4 @@
+        IF HOT_PASS
 MPI_SELECT      EQU $FF7F
 FDC_LATCH       EQU $40         ; direct page $FF in the RAM shim
 FDC_STATUS      EQU $48
@@ -22,8 +23,12 @@ MESH_PAYLOAD    EQU MESH_TABLE+6*HULL_COUNT
 SAVE_CREDITS    EQU 5
 SAVE_KILLS      EQU 9
 SAVE_SHIP       EQU 11
+SAVE_DAY        EQU 35
+SAVE_MINUTE     EQU SAVE_DAY+2
 SAVE_CHECKSUM   EQU 254
 
+        ENDC
+        IF COLD_PASS
 disk_init:
         LDD     #600
         STD     cmdr_credits+2
@@ -40,19 +45,20 @@ disk_init:
         LDA     #$55
         STA     OVERLAY_BASE
         CMPA    OVERLAY_BASE
-        BNE     disk_ram_missing
+        LBNE    disk_ram_missing
         LDA     $0000
         CMPA    ,S
-        BNE     disk_ram_missing
+        LBNE    disk_ram_missing
         LDA     #$AA
         STA     OVERLAY_BASE
         CMPA    OVERLAY_BASE
-        BNE     disk_ram_missing
+        LBNE    disk_ram_missing
         LDA     $0000
         CMPA    ,S
-        BNE     disk_ram_missing
+        LBNE    disk_ram_missing
         PULS    A,B
         STB     OVERLAY_BASE
+        INC     ram_32k
 
         LDA     MPI_SELECT
         BITA    #$33            ; both paths must start in slot 1
@@ -88,7 +94,16 @@ disk_load_mesh_sector:
         LDD     MESH_TABLE+6*KRAIT_ID+2
         ADDD    #OVERLAY_BASE
         STD     disk_hull
+        LDD     #legacy_krait_hull
+        TST     disk_desc_size
+        BEQ     disk_bind_hull
+        LDD     MESH_TABLE+6*KRAIT_ID+4
+        ADDD    disk_hull
+        SUBD    #HULL_SIZE
+disk_bind_hull:
+        STD     disk_hull_desc
         INC     disk_present
+        JSR     disk_read_scenario
         JMP     disk_load_record
 disk_ram_missing:
         PULS    A,B
@@ -140,9 +155,20 @@ disk_validate_meshes:
         LDD     OVERLAY_BASE
         CMPD    #$5252          ; RR
         BNE     disk_bad_format
+        CLR     disk_desc_size
+        CLR     disk_detail_format
         LDD     OVERLAY_BASE+2
-        CMPD    #$4D31          ; M1
+        CMPD    #$4D31          ; RRM1, geometry only
+        BEQ     disk_mesh_count
+        CMPD    #$4D32          ; RRM2, geometry and descriptor
+        BEQ     disk_mesh_descriptor
+        CMPD    #$4D33          ; RRM3, descriptor and face-attached detail edges
         BNE     disk_bad_format
+        INC     disk_detail_format
+disk_mesh_descriptor:
+        LDA     #HULL_SIZE
+        STA     disk_desc_size
+disk_mesh_count:
         LDD     OVERLAY_BASE+4
         CMPD    #HULL_COUNT*256
         BNE     disk_bad_format
@@ -188,7 +214,7 @@ disk_mesh_validate_row:
         LDA     ,U+
         CMPA    #4
         LBLO    disk_bad_format
-        CMPA    #16
+        CMPA    #MAX_VERTICES
         LBHI    disk_bad_format
         STA     disk_vertices
         LDA     ,U+
@@ -197,12 +223,26 @@ disk_mesh_validate_row:
         CMPA    #16
         LBHI    disk_bad_format
         STA     disk_faces
-        ADDA    disk_vertices
-        SUBA    #2
-        CMPA    ,U
-        LBNE    disk_bad_format
-        LDA     ,U+
-        STA     disk_edges
+        LDB     ,U+
+        STB     disk_edges
+        PSHS    A
+        TFR     B,A
+        ADDA    #2
+        SUBA    ,S+
+        CMPA    #4
+        LBLO    disk_bad_format
+        CMPA    #16
+        LBHI    disk_bad_format
+        CMPA    disk_vertices
+        LBHI    disk_bad_format
+        BEQ     disk_mesh_hull_vertices
+        TST     disk_detail_format
+        LBEQ    disk_bad_format
+disk_mesh_hull_vertices:
+        DECA
+        LDB     #VERT_SIZE
+        MUL
+        STB     disk_hull_limit
         LDA     disk_vertices
         LDB     #3
         MUL
@@ -215,19 +255,29 @@ disk_mesh_validate_row:
         LDB     #4
         MUL
         LEAY    D,U
+        TST     disk_detail_format
+        BEQ     disk_mesh_check_end
+        CMPY    disk_transfer_buffer
+        LBHS    disk_bad_format
+        LDA     ,Y+
+        CMPA    #MAX_DETAILS
+        LBHI    disk_bad_format
+        LDB     #3
+        MUL
+        LEAY    D,Y
+disk_mesh_check_end:
+        LDB     disk_desc_size
+        LEAY    B,Y
         CMPY    disk_transfer_buffer
         LBNE    disk_bad_format
         LDA     disk_vertices
+        DECA
         LDB     #VERT_SIZE
         MUL
-        STB     disk_vertices   ; byte limit in projected vertex array
+        STB     disk_vertices   ; maximum byte offset, up to 23*11 = 253
+        LDB     disk_hull_limit
 disk_mesh_validate_edge:
-        LDA     ,U+
-        BSR     disk_vertex_offset
-        LBCS    disk_bad_format
-        LDA     ,U+
-        BSR     disk_vertex_offset
-        LBCS    disk_bad_format
+        BSR     disk_validate_edge_vertices
         LDA     ,U+
         CMPA    disk_faces
         LBHS    disk_bad_format
@@ -236,6 +286,37 @@ disk_mesh_validate_edge:
         LBHS    disk_bad_format
         DEC     disk_edges
         BNE     disk_mesh_validate_edge
+        TST     disk_detail_format
+        BEQ     disk_validate_descriptor
+        LDA     ,U+
+        STA     disk_edges
+        BEQ     disk_validate_descriptor
+        LDB     disk_vertices
+disk_validate_detail_edge:
+        BSR     disk_validate_edge_vertices
+        LDA     ,U+
+        CMPA    #$FF
+        BEQ     disk_detail_next
+        CMPA    disk_faces
+        LBHS    disk_bad_format
+disk_detail_next:
+        DEC     disk_edges
+        BNE     disk_validate_detail_edge
+disk_validate_descriptor:
+        TST     disk_desc_size
+        BEQ     disk_mesh_next_row
+        LDA     HULL_RADIUS,U
+        LBEQ    disk_bad_format
+        CMPA    #36
+        LBHI    disk_bad_format
+        LDA     HULL_TURN,U
+        CMPA    #15
+        LBHI    disk_bad_format
+        LDA     HULL_FLAGS,U
+        ANDA    #$F0
+        LBNE    disk_bad_format
+        LEAU    HULL_SIZE,U
+disk_mesh_next_row:
         LDX     disk_mesh_row
         LEAX    6,X
         STX     disk_mesh_row
@@ -247,9 +328,20 @@ disk_mesh_validate_edge:
         LBNE    disk_bad_format
         ANDCC   #$FE
         RTS
+disk_validate_edge_vertices:
+        LDA     ,U+
+        BSR     disk_vertex_offset
+        BCS     disk_edge_invalid
+        LDA     ,U+
+        BSR     disk_vertex_offset
+        BCC     disk_vertex_aligned
+disk_edge_invalid:
+        LEAS    2,S
+        LBRA    disk_bad_format
 disk_vertex_offset:
-        CMPA    disk_vertices
-        BHS     disk_vertex_invalid
+        PSHS    B
+        CMPA    ,S+
+        BHI     disk_vertex_invalid
         TSTA
         BEQ     disk_vertex_aligned
 disk_vertex_multiple:
@@ -263,6 +355,8 @@ disk_vertex_invalid:
         ORCC    #$01
         RTS
 
+        ENDC
+        IF HOT_PASS
 ; Trigger on the key-down transition. The main loop has drained any pending swap.
 disk_input:
         LDA     <keys_extra
@@ -274,22 +368,28 @@ disk_input:
         BITB    #DISK_SAVE_KEY
         LBNE    disk_save_cmdr
         BITB    #DISK_LOAD_KEY
+        IF TARGET_COCO3
+        LBNE    disk_load_cmdr
+        ELSE
         BNE     disk_load_cmdr
+        ENDC
         RTS
 
+        ENDC
+        IF COLD_PASS
 ; Carry set and disk_status nonzero on failure. An invalid load preserves
 ; the live Commander fields. cmdr_loaded reports the last load result.
 disk_load_cmdr:
         CLR     cmdr_loaded
         TST     disk_present
-        BEQ     disk_cmdr_unavailable
+        LBEQ    disk_cmdr_unavailable
         JSR     disk_read_directory
-        BCS     disk_cmdr_done
+        LBCS    disk_cmdr_done
 disk_load_record:
         LDD     disk_save_location
         LDX     #DISK_BUFFER
         LBSR    disk_read_sector
-        BCS     disk_cmdr_done
+        LBCS    disk_cmdr_done
         LDD     DISK_BUFFER
         CMPD    #$434D          ; CM
         LBNE    disk_bad_format
@@ -307,6 +407,12 @@ disk_load_record:
         BSR     disk_checksum
         CMPD    DISK_BUFFER+SAVE_CHECKSUM
         LBNE    disk_bad_format
+        LDD     DISK_BUFFER+SAVE_MINUTE
+        CMPD    #1440
+        LBHS    disk_bad_format
+        STD     game_minute
+        LDD     DISK_BUFFER+SAVE_DAY
+        STD     game_day
         LDD     DISK_BUFFER+SAVE_CREDITS
         STD     cmdr_credits
         LDD     DISK_BUFFER+SAVE_CREDITS+2
@@ -321,6 +427,7 @@ disk_cmdr_unpack:
         CMPU    #cmdr_end
         BLO     disk_cmdr_unpack
         INC     cmdr_loaded
+        JSR     place_celestials
         ANDCC   #$FE
 disk_cmdr_done:
         RTS
@@ -340,10 +447,10 @@ disk_sum_byte:
 
 disk_save_cmdr:
         TST     disk_present
-        BEQ     disk_cmdr_unavailable
+        LBEQ    disk_cmdr_unavailable
         ; Confirm that the inserted disk is a Rim Runner disk before writing.
         JSR     disk_read_directory
-        BCS     disk_cmdr_done
+        LBCS    disk_cmdr_done
         LDX     #DISK_BUFFER
         LDD     #0
 disk_cmdr_clear:
@@ -369,6 +476,10 @@ disk_cmdr_pack:
         STA     ,U+
         CMPX    #cmdr_end
         BLO     disk_cmdr_pack
+        LDD     game_day
+        STD     DISK_BUFFER+SAVE_DAY
+        LDD     game_minute
+        STD     DISK_BUFFER+SAVE_MINUTE
         LDX     #DISK_BUFFER
         LDY     #SAVE_CHECKSUM
         BSR     disk_checksum
@@ -376,11 +487,11 @@ disk_cmdr_pack:
         LDD     disk_save_location
         LDX     #DISK_BUFFER
         BSR     disk_write_sector
-        BCS     disk_cmdr_done
+        LBCS    disk_cmdr_done
         LDD     disk_save_location
         LDX     #DISK_READBACK
         BSR     disk_read_sector
-        BCS     disk_cmdr_done
+        LBCS    disk_cmdr_done
         LDX     #DISK_BUFFER
         LDU     #DISK_READBACK
 disk_cmdr_compare:
@@ -551,12 +662,14 @@ disk_shim_motor_off:
 disk_shim_exit:
         STA     disk_status
         CLR     <MPI_SELECT
+        IF TARGET_COCO3
+        CLR     <GMC_BANK
+        ENDC
         PULS    A,X
         STA     NMI_HOOK
         STX     NMI_HOOK+1
         LDA     PIA0_B
-        STA     $FFD8
-        STA     $FFD7
+        platform_run_clock
         PULS    A
         STA     PIA0_CB
         PULS    CC,DP
@@ -596,3 +709,4 @@ disk_nmi:
         RTI                     ; the foreground status read acknowledges INTRQ
 disk_shim_end:
         SETDP $02
+        ENDC

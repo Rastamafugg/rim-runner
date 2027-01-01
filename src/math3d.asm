@@ -21,6 +21,7 @@ mul_word_merge:
 ; Read the two original operands in place instead of saving them on S.
 dot_byte MACRO
         LDA     \1,X
+        BEQ     \3
         LDB     \1,Y
         MUL
         TST     \1,X
@@ -36,13 +37,21 @@ dot_byte MACRO
 ; Dot of three signed bytes at X,Y. A unit Q1.7 row gives |dot| < 28400
 ; for a signed-byte vector. X and Y are preserved.
 dot3:
-        dot_byte 0,dot_x
+        dot_byte 0,dot_x,dot_x_zero
+        BRA     dot_x_store
+dot_x_zero:
+        CLRB
+dot_x_store:
         STD     <dot_sum
-        dot_byte 1,dot_y
+        dot_byte 1,dot_y,dot_z_term
         ADDD    <dot_sum
         STD     <dot_sum
-        dot_byte 2,dot_z
+dot_z_term:
+        dot_byte 2,dot_z,dot_z_zero
         ADDD    <dot_sum
+        RTS
+dot_z_zero:
+        LDD     <dot_sum
         RTS
 
 ; Round a Q7 numerator and return a signed word.
@@ -91,7 +100,7 @@ matrix_to_q7:
         STA     <math_iter
 matrix_to_q7_element:
         LDD     ,X++
-        LBSR    round_q7
+        BSR     round_q7
         BSR     clamp_word
         STB     ,Y+
         DEC     <math_iter
@@ -102,8 +111,13 @@ matrix_to_q7_element:
 ; Merge the four unsigned byte products. Each negative operand requires
 ; subtracting the other operand from the high word.
 multiply_q14:
+        IF TARGET_COCO3
+        TST     <native_math
+        BNE     multiply_q14_native
+        ENDC
         STD     <word_input
         LDA     <q14_factor+1
+        BEQ     multiply_q14_aligned
         MUL
         STD     <wide_product+2
         LDA     <word_input
@@ -112,6 +126,7 @@ multiply_q14:
         ADDB    <wide_product+2
         ADCA    #0
         STD     <wide_product+1
+multiply_q14_cross:
         LDA     <q14_factor
         LDB     <word_input+1
         MUL
@@ -134,6 +149,19 @@ multiply_q14_factor_sign:
 multiply_q14_store:
         STD     <wide_product
         RTS
+multiply_q14_aligned:
+        CLRB
+        STD     <wide_product+2
+        STD     <wide_product+1
+        BRA     multiply_q14_cross
+        IF TARGET_COCO3
+multiply_q14_native:
+        PRAGMA 6309
+        MULD    <q14_factor
+        STQ     <wide_product
+        RTS
+        PRAGMA 6809
+        ENDC
 
 wide_seed MACRO
         LDD     <wide_product
@@ -207,17 +235,17 @@ rotate_rows:
         STA     <math_iter
 rotate_component:
         q14_scale X,<rot_cos
-        LBSR    wide_start
+        BSR     wide_start
         q14_scale Y,<rot_sin
-        LBSR    wide_subtract
-        LBSR    round_q14_sum
+        BSR     wide_subtract
+        BSR     round_q14_sum
         STD     <rot_x
 
         q14_scale Y,<rot_cos
-        LBSR    wide_start
+        BSR     wide_start
         q14_scale X,<rot_sin
-        LBSR    wide_add
-        LBSR    round_q14_sum
+        BSR     wide_add
+        BSR     round_q14_sum
         STD     ,Y++
         LDD     <rot_x
         STD     ,X++
@@ -227,13 +255,38 @@ rotate_component:
 
 ; Dot two Q1.14 rows at X and Y, preserving both base pointers.
 dot_q14:
-        q14_pair 0,0,Y
-        wide_seed
-        q14_pair 2,2,Y
-        wide_accumulate
-        q14_pair 4,4,Y
-        wide_accumulate
+        IF TARGET_COCO3
+        TST     <native_math
+        LBNE    dot_q14_native
+        ENDC
+        LDD     #0
+        STD     <wide_sum
+        STD     <wide_sum+2
+        LDD     ,Y
+        BEQ     dot_q14_second
+        STD     <q14_factor
+        LDD     ,X
+        BSR     dot_q14_product
+dot_q14_second:
+        LDD     2,Y
+        BEQ     dot_q14_third
+        STD     <q14_factor
+        LDD     2,X
+        BSR     dot_q14_product
+dot_q14_third:
+        LDD     4,Y
+        BEQ     dot_q14_rounded
+        STD     <q14_factor
+        LDD     4,X
+        BSR     dot_q14_product
+dot_q14_rounded:
         JMP     round_q14_sum
+dot_q14_product:
+        BEQ     dot_q14_skip
+        LBSR    multiply_q14
+        LBRA    wide_add
+dot_q14_skip:
+        RTS
 
 ; Transpose the nine words at X into Y, preserving both pointers.
 transpose_words:
@@ -283,42 +336,40 @@ transform_mesh_q5:
         STD     4,U
         RTS
 
+; Multiply the low bytes unsigned and correct both signs in the upper word.
 mesh_term MACRO
         LDA     \1,Y
         BEQ     \3
-        STA     <mul_hi
-        ASLA                    ; carry records the sign across LDD
-        LDD     \2,X
-        BCC     \3_multiply
-        NEG     <mul_hi
-        COMA
-        COMB
-        ADDD    #1
-\3_multiply:
-        STA     <mul_scratch
-        LDA     <mul_hi
+        LDB     \2+1,X
         MUL
         ADDB    <vertex_sum+2
         STB     <vertex_sum+2
         ADCA    #0
-        STA     <mul_scratch+1
-        LDA     <mul_scratch
-        LDB     <mul_hi
+        STA     <mul_lo
+        LDA     \2,X
+        LDB     \1,Y
         MUL
-        TST     <mul_scratch
-        BPL     \3_add
-        SUBA    <mul_hi
-\3_add:
-        ADDB    <mul_scratch+1
+        TST     \2,X
+        BPL     \3_row_signed
+        SUBA    \1,Y
+\3_row_signed:
+        TST     \1,Y
+        BPL     \3_point_signed
+        SUBD    \2,X
+\3_point_signed:
+        ADDB    <mul_lo
         ADCA    #0
-        ADDB    <vertex_sum+1
-        ADCA    <vertex_sum
+        ADDD    <vertex_sum
         STD     <vertex_sum
 \3:
         ENDM
 
 ; Seed the 24-bit sum with 256 so discarding nine bits rounds to Q5.
 mesh_dot_q5:
+        IF TARGET_COCO3
+        TST     <native_math
+        LBNE    mesh_dot_native
+        ENDC
         LDD     #1
         STD     <vertex_sum
         CLR     <vertex_sum+2
@@ -329,6 +380,60 @@ mesh_dot_q5:
         ASRA
         RORB
         RTS
+
+        IF TARGET_COCO3
+        PRAGMA 6309
+mesh_term_native MACRO
+        LDB     \1,Y
+        SEX
+        MULD    \2,X
+        ADDW    <vertex_sum+1
+        ADCB    <vertex_sum
+        STW     <vertex_sum+1
+        STB     <vertex_sum
+        ENDM
+
+mesh_dot_native:
+        LDB     ,Y
+        SEX
+        MULD    ,X
+        ADDW    #256
+        ADCB    #0
+        STW     <vertex_sum+1
+        STB     <vertex_sum
+        mesh_term_native 1,2
+        LDB     2,Y
+        SEX
+        MULD    4,X
+        ADDW    <vertex_sum+1
+        ADCB    <vertex_sum
+        TFR     B,A
+        TFR     E,B
+        ASRA
+        RORB
+        RTS
+        PRAGMA 6809
+        ENDC
+
+        IF TARGET_COCO3
+        PRAGMA 6309
+dot_q14_native:
+        LDD     ,X
+        MULD    ,Y
+        STQ     <wide_sum
+        LDD     2,X
+        MULD    2,Y
+        ADDW    <wide_sum+2
+        ADCD    <wide_sum
+        STQ     <wide_sum
+        LDD     4,X
+        MULD    4,Y
+        ADDW    <wide_sum+2
+        ADCD    <wide_sum
+        STQ     <wide_sum
+        JMP     round_q14_sum
+        PRAGMA 6809
+        ENDC
 
 ; Apply one Newton correction for 1/sqrt(dot(row,row)) to a near-unit row.
 ; X advances past the row.
@@ -353,6 +458,15 @@ normalize_component:
         BNE     normalize_component
         RTS
 
+cross_q14 MACRO
+        q14_pair \1,\2,X
+        LBSR    wide_start
+        q14_pair \3,\4,X
+        LBSR    wide_subtract
+        LBSR    round_q14_sum
+        STD     \5,X
+        ENDM
+
 ; Normalize row 0, orthogonalize and normalize row 1, then rebuild row 2
 ; with the right-handed cross product of the repaired rows.
 repair_basis:
@@ -360,6 +474,33 @@ repair_basis:
         BSR     normalize_row
         TFR     X,Y
         LDX     <norm_row
+        LBSR    orthogonalize_row
+        LDX     <norm_row
+        LEAX    6,X
+        BSR     normalize_row
+        LDX     <norm_row
+        cross_q14 2,10,4,8,12
+        cross_q14 4,6,0,10,14
+        cross_q14 0,8,2,6,16
+        RTS
+
+; Retain the station's forward row exactly. Repair right against forward
+; and rebuild up as forward cross right.
+repair_roll_basis:
+        PSHS    X
+        TFR     X,Y
+        LEAX    12,X
+        BSR     orthogonalize_row
+        LDX     ,S
+        LBSR    normalize_row
+        PULS    X
+        cross_q14 14,4,16,2,6
+        cross_q14 16,0,12,4,8
+        cross_q14 12,2,14,0,10
+        RTS
+
+; Remove the projection onto row X from row Y.
+orthogonalize_row:
         LBSR    dot_q14
         STD     <norm_factor
         LDA     #3
@@ -374,34 +515,68 @@ repair_component:
         STD     ,Y++
         DEC     <math_iter
         BNE     repair_component
-        LDX     <norm_row
-        LEAX    6,X
-        BSR     normalize_row
-        LDX     <norm_row
-
-cross_q14 MACRO
-        q14_pair \1,\2,X
-        LBSR    wide_start
-        q14_pair \3,\4,X
-        LBSR    wide_subtract
-        LBSR    round_q14_sum
-        STD     \5,X
-        ENDM
-
-        cross_q14 2,10,4,8,12
-        cross_q14 4,6,0,10,14
-        cross_q14 0,8,2,6,16
         RTS
 
-; Project a camera-space point. Carry set on near/far rejection.
+; Project a camera-space point. Carry set on near-plane rejection. Distant vectors are scaled in place.
 ; Camera points are signed Q5, reciprocal entries unsigned Q12.
+        IF COLD_PASS
+        INCLUDE "reciprocal_init.asm"
+        ENDC
+
 project_point:
         LDD     <project_vec+4
-        ADDD    #16
-        CMPD    #NEAR_Z*32
+        BMI     project_rejected
+project_front:
+        CMPD    #255*32
+        BLO     project_depth
+        BSR     project_scale_vector
+project_depth:
+        CMPD    #NEAR_Z*32-16
         BLO     project_rejected
-        CMPD    #256*32
-        BHS     project_rejected
+        BSR     project_inverse_depth
+        STD     <project_recip
+project_xy_with_reciprocal:
+        LDD     <project_vec
+        LBSR    project_component
+        ADDD    #CX
+        STD     <project_xy
+        LDD     <project_vec+2
+        LBSR    project_component
+        JSR     project_view_y
+        STD     <project_xy+2
+        ANDCC   #$FE
+        RTS
+project_rejected:
+        ORCC    #1
+        RTS
+
+; The caller has already computed project_recip at the scaled depth.
+project_scaled_xy:
+        CMPD    #255*32
+        BLO     project_xy_with_reciprocal
+        BSR     project_scale_vector
+        BRA     project_xy_with_reciprocal
+
+project_scale_vector:
+        LDX     #project_vec
+project_scale:
+        ASR     ,X
+        ROR     1,X
+        ASR     2,X
+        ROR     3,X
+        ASRA
+        RORB
+        ADCB    #0              ; round scaled depth to the nearest Q5 tick
+        ADCA    #0
+        CMPD    #255*32
+        BHS     project_scale
+        STD     4,X
+        RTS
+
+; Return Q12 focal length / depth for a Q5 depth in the reciprocal table range.
+project_inverse_depth:
+        STB     <project_recip+1
+        ADDD    #16
         ASLB
         ROLA
         ASLB
@@ -414,7 +589,7 @@ project_point:
         ABX
         ; Use the Q5 fraction to avoid a reciprocal step at each rounded
         ; depth boundary. At the two table ends, clamp to the last valid word.
-        LDA     <project_vec+5
+        LDA     <project_recip+1
         ANDA    #$1F
         BEQ     project_reciprocal
         CMPA    #16
@@ -433,6 +608,35 @@ project_deeper:
         LDD     2,X
 project_interpolate:
         SUBD    ,X
+        TSTA
+        BEQ     project_interp_positive
+        INCA
+        BNE     project_interp_wide_restore
+        TSTB
+        BEQ     project_interp_wide_restore
+        LDA     <mul_hi
+        MUL
+        SUBA    <mul_hi
+        BRA     project_interp_narrow
+project_interp_positive:
+        LDA     <mul_hi
+        MUL
+project_interp_narrow:
+        ADDD    #16
+        ; Three left shifts extract the rounded word / 32. The actual
+        ; reciprocal table has no positive difference of 255.
+        ASLB
+        ROLA
+        ASLB
+        ROLA
+        ASLB
+        ROLA
+        TFR     A,B
+        SEX
+        ADDD    ,X
+        RTS
+project_interp_wide_restore:
+        DECA
         LBSR    mul_word_u8
         ; Drop five low bits of the signed 24-bit product, then round.
         ASL     <mul_lo
@@ -448,31 +652,28 @@ project_interpolate:
         ADCB    #0
         ADCA    #0
         ADDD    ,X
-        BRA     project_xy_with_reciprocal
+        RTS
 project_reciprocal:
         LDD     ,X
-project_xy_with_reciprocal:
-        STD     <project_recip
-        LDD     <project_vec
-        BSR     project_component
-        ADDD    #CX
-        STD     <project_xy
-        LDD     <project_vec+2
-        BSR     project_component
-        COMA
-        COMB
-        ADDD    #CY+1
-        STD     <project_xy+2
-        ANDCC   #$FE
         RTS
-project_rejected:
-        ORCC    #1
+
+; Screen Y = viewport center minus the projected vertical component.
+project_view_y:
+        NEGA
+        NEGB
+        SBCA    #0
+        ADDB    <view_cy
+        ADCA    #0
         RTS
 
 ; Signed D * unsigned project_recip. Return (product + $10000) >> 17.
 ; Only the high word survives the final shift. Compute it from the four
 ; unsigned byte products, correct the input sign, and add the rounding bias.
 project_component:
+        IF TARGET_COCO3
+        TST     <native_math
+        BNE     project_component_native
+        ENDC
         STD     <word_input
         LDA     <project_recip+1
         MUL
@@ -504,9 +705,29 @@ project_component_done:
         RORB
         RTS
 
+        IF TARGET_COCO3
+project_component_native:
+        TST     <project_recip
+        BMI     project_component_unsigned
+        PRAGMA 6309
+        MULD    <project_recip
+        PRAGMA 6809
+        ADDD    #1
+        BRA     project_component_done
+project_component_unsigned:
+        STD     <word_input
+        PRAGMA 6309
+        MULD    <project_recip
+        PRAGMA 6809
+        ADDD    <word_input
+        ADDD    #1
+        BRA     project_component_done
+        ENDC
+
 ; Save the original camera endpoint even if it cannot be projected.
 ; U points to the vertex record and survives. Status 0 is behind the plane,
-; 1 is in the viewport, 2 needs screen clipping.
+; 1 is in the viewport, and other front endpoints carry their outcode
+; above bit 0. Cache it for all edges incident to the vertex.
 store_vertex:
         LDD     <project_vec
         STD     VERT_CAM,U
@@ -514,24 +735,22 @@ store_vertex:
         STD     VERT_CAM+2,U
         LDD     <project_vec+4
         STD     VERT_CAM+4,U
+project_vertex:
         CMPD    #NEAR_Z*32
         BLT     store_vertex_hidden
-        JSR     project_point
-        BCS     store_vertex_hidden
+        JSR     project_front
         LDD     <project_xy
         STD     ,U
         LDD     <project_xy+2
         STD     2,U
-        CMPD    #VIEW_H-1
-        BHI     store_vertex_offscreen
-        LDD     ,U
-        CMPD    #255
-        BHI     store_vertex_offscreen
-        LDA     #1
-        BRA     store_vertex_status
-store_vertex_offscreen:
-        LDA     #2
+        CLRA
+        TST     frustum_inside
+        BNE     store_vertex_status
+        TFR     U,X
+        JSR     clip_outcode
+        ASLA
 store_vertex_status:
+        INCA
         STA     VERT_STATUS,U
         RTS
 store_vertex_hidden:
@@ -551,7 +770,8 @@ edge_test_other:
         BEQ     edge_reverse
         ORA     VERT_STATUS,U
         CMPA    #1
-        BNE     edge_screen_clip
+        BNE     edge_screen_codes
+draw_inside_edge:
         LDA     1,Y
         LDB     3,Y
         STD     <draw_x1
@@ -559,11 +779,25 @@ edge_test_other:
         LDB     3,U
         STD     <draw_x2
         JMP     draw_line
-edge_screen_clip:
+edge_screen_codes:
+        LDA     VERT_STATUS,Y
+        ANDA    VERT_STATUS,U
+        DECA
+        BNE     projected_edge_done
         LDD     ,Y
         STD     <clip_p0
         LDD     2,Y
         STD     <clip_p0+2
+        LDD     ,U
+        STD     <clip_p1
+        LDD     2,U
+        STD     <clip_p1+2
+        LDA     VERT_STATUS,Y
+        LSRA
+        STA     <clip_code
+        LDA     VERT_STATUS,U
+        LSRA
+        JMP     clip_classify
 edge_clip_front:
         LDD     ,U
         STD     <clip_p1
@@ -573,8 +807,7 @@ edge_clip_front:
 edge_reverse:
         EXG     Y,U
 edge_crossing:
-        ; A projector rejection at the far table boundary is not a
-        ; near-plane crossing.
+        ; Only an endpoint behind the near plane can cross it.
         LDD     VERT_CAM+4,Y
         CMPD    #NEAR_Z*32
         BGE     projected_edge_done
@@ -607,10 +840,13 @@ edge_crossing:
         STD     <clip_p0
         LDD     <project_xy+2
         STD     <clip_p0+2
-        LBRA    edge_clip_front
+        BRA     edge_clip_front
 edge_same_point:
+        LDA     VERT_STATUS,U
+        CMPA    #1
+        BNE     projected_edge_done
         TFR     U,Y
-        LBRA    edge_screen_clip
+        LBRA    draw_inside_edge
 projected_edge_done:
         RTS
 

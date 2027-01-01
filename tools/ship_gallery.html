@@ -1,0 +1,6718 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ship Concept Gallery | Rim Runner</title>
+<style>
+:root{color-scheme:dark;--ink:#e9f2ef;--dim:#98aeb2;--line:#293c45;--mint:#83f2c9;--gold:#ffb76b;background:#090f15;color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0}
+main{width:min(1480px,94%);margin:0 auto;padding:26px 0 54px}
+header,nav,.row,.toolbar,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+header{padding-bottom:23px}
+.brand,small,.tag,th,td,.meta,summary,footer{font:12px/1.5 Consolas,monospace;letter-spacing:.04em}
+.brand,small,th,.meta,footer{color:var(--dim)}
+.brand{display:flex;align-items:center;gap:11px;text-transform:uppercase;letter-spacing:.17em;color:var(--mint)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3.2vw,44px);letter-spacing:-.045em;line-height:1.15;margin:10px 0}
+h2{font-size:24px;letter-spacing:-.03em}
+p{color:var(--dim);font-size:14px}
+button,select{appearance:none;background:#101b24;border:1px solid var(--line);color:inherit;border-radius:6px;padding:9px 13px;font:600 13px system-ui;cursor:pointer}
+select{appearance:auto}
+button:disabled{opacity:.5;cursor:default}
+button:hover,select:hover,article:hover{border-color:var(--mint);color:var(--mint)}
+button[aria-pressed=true]{color:var(--mint);background:#18332e;border-color:#396957}
+button:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+nav{border-block:1px solid var(--line);padding:14px 0;gap:6px}
+nav button{border-color:transparent;background:none;color:#b6c9cd}
+#tier{margin-left:auto}
+#matrix:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;padding:14px;background:#101b24;border-bottom:1px solid var(--line)}
+#matrix strong{grid-column:1/-1;color:var(--mint)}
+#matrix div{font-size:13px}
+#matrix small{display:block;color:var(--gold)}
+.badges{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.badges span{font:12px/1.4 system-ui;padding:2px 7px;background:#172c39;color:#b7d6ef;border-radius:4px}
+.badges span:first-child{color:var(--mint);background:#15332f}
+tr.moving td:first-child,.amber{color:var(--gold)}
+.fixed{color:var(--mint)}
+@media(max-width:840px){#tier{margin-left:0}}
+.bar{padding:16px 0;justify-content:space-between}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:16px}
+article{background:#101922;border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative;transition:border-color .18s}
+.card{display:block;width:100%;padding:0;text-align:left;background:none;border:0;font-weight:400}
+.card:focus-visible{outline-offset:-3px}
+.field{position:relative;display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);place-items:center;overflow:hidden;background:radial-gradient(ellipse at center,#15313c55,transparent 73%),linear-gradient(#243e481f 1px,transparent 1px),linear-gradient(90deg,#243e481f 1px,transparent 1px),#09131b;background-size:auto,24px 24px,24px 24px,auto}
+.field:before{content:"";position:absolute;width:48%;aspect-ratio:1;border:1px dashed #34505b69;border-radius:50%;pointer-events:none}
+canvas{display:block;min-width:0;min-height:0;width:100%;position:relative;height:100%}
+.card .field{height:225px}
+.info{display:block;border-top:1px solid var(--line);padding:14px 16px 16px}
+strong{display:block;font-size:16px;line-height:1.35;letter-spacing:-.02em}
+.info small{display:block;margin-top:5px}
+.tag{position:absolute;left:14px;top:13px;color:var(--mint)}
+.rotor{top:auto;bottom:10px;color:var(--gold)}
+.star{font-size:22px;line-height:1;padding:5px 8px}
+article .star{position:absolute;right:9px;top:8px;background:none;border:none}
+.star[aria-pressed=true],#saved[aria-pressed=true]{color:var(--gold)}
+footer{margin-top:20px}
+dialog{padding:0;width:min(1280px,96vw);max-width:none;max-height:95dvh;background:#0d161f;border:1px solid #3a515e;color:inherit;border-radius:12px}
+dialog::backdrop{background:#020508db}
+dialog header{padding:16px 20px;border-bottom:1px solid var(--line)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(325px,34%)}
+#stage{height:clamp(320px,57vh,700px)}
+#view{touch-action:none;cursor:grab}
+#view:active{cursor:grabbing}
+#view.pixel{image-rendering:pixelated;width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:4/3}
+.toolbar,aside{padding:18px}
+.toolbar{gap:12px 16px;border-top:1px solid var(--line)}
+label{font-size:13px;cursor:pointer}
+input{accent-color:var(--mint);vertical-align:middle}
+aside{border-left:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+h3{font-size:14px}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#stats small{display:block}
+table{border-collapse:collapse;width:100%;text-align:right}
+th,td{padding:4px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+#budget{color:var(--mint)}
+summary{cursor:pointer}
+textarea{width:100%;height:125px}
+#notice{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--mint);color:#081417;padding:12px 20px;border-radius:6px;z-index:3}
+#notice:empty{display:none}
+@media(max-width:840px){.split{display:block}aside{border:0;border-top:1px solid var(--line)}#stage{height:45vh}nav select{margin:0}dialog header{padding:12px}h2{font-size:19px}}
+</style>
+<main>
+<header>
+<div><div class="brand"><svg width="32" height="22" viewBox="0 0 32 22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 18 16 2l15 16-15-4zM9 16 16 2l7 14M12 19h8"/></svg>Rim Runner &nbsp; / &nbsp; Design archive</div>
+<h1>Ship Concept Gallery</h1>
+<p>32 experimental hulls for the CoCo 1/2 &middot; Select a model to inspect its geometry and flight profile.</p></div>
+<div class="row"><button id="saved" aria-pressed="false"></button><button id="ids">Copy shortlist IDs</button></div>
+</header>
+<nav id="filters" aria-label="Ship categories"><select id="tier" aria-label="Size tier"><option value="">All sizes</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>Station</option></select><select id="faction" aria-label="Faction"><option value="">All factions</option></select></nav>
+<section id="matrix" aria-label="Faction fleet matrix" aria-live="polite" hidden></section>
+<div class="bar"><span class="meta" id="count" aria-live="polite"></span><button id="motion"></button></div>
+<section id="grid"></section>
+<footer>+Z nose &nbsp; / &nbsp; +Y up &nbsp; / &nbsp; +X right &nbsp; &middot; &nbsp; RCS = reaction control system &nbsp; &middot; &nbsp; Vector view uses mint for fixed parts and amber for rotating parts.</footer>
+</main>
+<dialog id="inspector" aria-labelledby="title">
+<header><div><small id="code"></small><h2 id="title"></h2><div class="badges" id="owners"></div></div><div class="row">
+<button id="favorite" class="star"></button><button id="prev" aria-label="Previous design">&larr;</button><button id="next" aria-label="Next design">&rarr;</button><button id="close">Close &times;</button></div></header>
+<div class="split"><div>
+<div class="field" id="stage"><canvas id="view" tabindex="0" aria-label="Orbit with arrow keys, zoom with plus and minus"></canvas></div>
+<div class="toolbar">
+<label><input type="checkbox" id="auto" checked> Auto-spin</label>
+<label><input type="checkbox" id="spin" checked> Centrifuge</label>
+<label id="key"><input type="checkbox" id="tint" checked> Vector tint &middot; <span class="fixed">Fixed</span> / <span class="amber">Rotating</span></label>
+<label><input type="checkbox" id="cull" checked> Backface culling</label>
+<label><input type="checkbox" id="details" checked> Surface details</label>
+<select id="display" aria-label="Preview mode"><option value="hd">Vector</option><option value="mono">PMODE 4 &middot; 256&times;192</option><option value="ntsc">NTSC artifact simulation</option></select>
+<button id="reset">Reset view</button><small>Drag to orbit &middot; Scroll to zoom &middot; Arrow keys and + / &minus;</small>
+</div></div>
+<aside>
+<div><h3 id="profile"></h3><p id="description"></p></div>
+<h3>Proposed game stats</h3><div id="stats"></div>
+<div><h3>6809 mesh budget</h3><div id="budget"></div></div>
+<table><thead><tr><th>Part</th><th>V</th><th>F</th><th>E</th><th>V&minus;E+F</th><th>B</th></tr></thead><tbody id="rows"></tbody></table>
+<small>V / F / E count hull vertices, faces and edges. Bytes include detail records. Slots assume one draw per part. Compound motion needs runtime integration.</small>
+<div class="row"><button id="json">Copy ships.json</button><button id="asm">Copy 6809 ASM</button></div>
+<p id="exportNote"></p>
+</aside></div>
+</dialog>
+<dialog id="fallback"><header><h3>Copy selected text manually</h3><button onclick="this.closest('dialog').close()">Close</button></header><textarea readonly id="output"></textarea></dialog>
+<div id="notice" role="status"></div>
+<script id="catalog" type="application/json">{
+  "starfury_mk1": {
+    "name": "Quad-Pod Interceptor",
+    "category": "Starfury / RCS",
+    "size_tier": "S",
+    "flight_model": "Decoupled RCS",
+    "ai_tactic": "Circle-Strafe",
+    "description": "Four corner jets let Core pilots turn independently of drift and strafe across a suspect's flight path.",
+    "mass": 61,
+    "turn": 10,
+    "speed": 55,
+    "shields": 24,
+    "cargo": 1,
+    "slots": 4,
+    "price": 7600,
+    "parts": [
+      {
+        "name": "Flight cell",
+        "vertices": [
+          [-4, -6, -8],
+          [4, -6, -8],
+          [7, -3, -8],
+          [7, 3, -8],
+          [4, 6, -8],
+          [-4, 6, -8],
+          [-7, 3, -8],
+          [-7, -3, -8],
+          [-3, -4, 11],
+          [3, -4, 11],
+          [5, -2, 11],
+          [5, 2, 11],
+          [3, 4, 11],
+          [-3, 4, 11],
+          [-5, 2, 11],
+          [-5, -2, 11]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-3, -2, 11],
+              [3, -2, 11],
+              [3, 2, 11],
+              [-3, 2, 11]
+            ],
+            "closed": true
+          },
+          {
+            "normal": null,
+            "points": [
+              [0, -3, 11],
+              [0, -3, 18]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "starfury_mk1_1_mesh"
+      },
+      {
+        "name": "Vernier 1",
+        "vertices": [
+          [-24, -18, -11],
+          [-16, -18, -11],
+          [-16, -10, -11],
+          [-24, -10, -11],
+          [-23, -17, 6],
+          [-17, -17, 6],
+          [-17, -11, 6],
+          [-23, -11, 6]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-22, -16, 6],
+              [-18, -16, 6],
+              [-18, -12, 6],
+              [-22, -12, 6]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-23, -16, -11],
+              [-17, -16, -11],
+              [-17, -12, -11],
+              [-23, -12, -11]
+            ],
+            "closed": true
+          },
+          {
+            "normal": null,
+            "points": [
+              [-5, -4, 4],
+              [-17, -12, 4],
+              [-17, -12, -8],
+              [-5, -4, -6]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [-5, -4, -6],
+              [-17, -12, 4]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "starfury_mk1_2_mesh"
+      },
+      {
+        "name": "Vernier 2",
+        "vertices": [
+          [-24, 10, -11],
+          [-16, 10, -11],
+          [-16, 18, -11],
+          [-24, 18, -11],
+          [-23, 11, 6],
+          [-17, 11, 6],
+          [-17, 17, 6],
+          [-23, 17, 6]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-22, 12, 6],
+              [-18, 12, 6],
+              [-18, 16, 6],
+              [-22, 16, 6]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-23, 12, -11],
+              [-17, 12, -11],
+              [-17, 16, -11],
+              [-23, 16, -11]
+            ],
+            "closed": true
+          },
+          {
+            "normal": null,
+            "points": [
+              [-5, 4, 4],
+              [-17, 12, 4],
+              [-17, 12, -8],
+              [-5, 4, -6]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [-5, 4, -6],
+              [-17, 12, 4]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "starfury_mk1_3_mesh"
+      },
+      {
+        "name": "Vernier 3",
+        "vertices": [
+          [16, -18, -11],
+          [24, -18, -11],
+          [24, -10, -11],
+          [16, -10, -11],
+          [17, -17, 6],
+          [23, -17, 6],
+          [23, -11, 6],
+          [17, -11, 6]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [18, -16, 6],
+              [22, -16, 6],
+              [22, -12, 6],
+              [18, -12, 6]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [17, -16, -11],
+              [23, -16, -11],
+              [23, -12, -11],
+              [17, -12, -11]
+            ],
+            "closed": true
+          },
+          {
+            "normal": null,
+            "points": [
+              [5, -4, 4],
+              [17, -12, 4],
+              [17, -12, -8],
+              [5, -4, -6]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [5, -4, -6],
+              [17, -12, 4]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "starfury_mk1_4_mesh"
+      },
+      {
+        "name": "Vernier 4",
+        "vertices": [
+          [16, 10, -11],
+          [24, 10, -11],
+          [24, 18, -11],
+          [16, 18, -11],
+          [17, 11, 6],
+          [23, 11, 6],
+          [23, 17, 6],
+          [17, 17, 6]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [18, 12, 6],
+              [22, 12, 6],
+              [22, 16, 6],
+              [18, 16, 6]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [17, 12, -11],
+              [23, 12, -11],
+              [23, 16, -11],
+              [17, 16, -11]
+            ],
+            "closed": true
+          },
+          {
+            "normal": null,
+            "points": [
+              [5, 4, 4],
+              [17, 12, 4],
+              [17, 12, -8],
+              [5, 4, -6]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [5, 4, -6],
+              [17, 12, 4]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "starfury_mk1_5_mesh"
+      }
+    ],
+    "factions": [
+      "Federation Core"
+    ],
+    "fleet_role": "Patrol / Police"
+  },
+  "vector_twin": {
+    "name": "Twin-Boom Vector Fighter",
+    "category": "Starfury / RCS",
+    "size_tier": "S",
+    "flight_model": "Decoupled RCS",
+    "ai_tactic": "Intercept",
+    "description": "Forward-swept booms carry paired reaction jets. Syndicate patrols flip after each pass to cover a departing convoy.",
+    "mass": 74,
+    "turn": 9,
+    "speed": 61,
+    "shields": 28,
+    "cargo": 2,
+    "slots": 5,
+    "price": 9100,
+    "parts": [
+      {
+        "name": "Pilot nacelle",
+        "vertices": [
+          [-4, -5, -15],
+          [4, -5, -15],
+          [6, -3, -15],
+          [6, 3, -15],
+          [4, 5, -15],
+          [-4, 5, -15],
+          [-6, 3, -15],
+          [-6, -3, -15],
+          [-2, -3, 13],
+          [2, -3, 13],
+          [3, -2, 13],
+          [3, 2, 13],
+          [2, 3, 13],
+          [-2, 3, 13],
+          [-3, 2, 13],
+          [-3, -2, 13]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-2, -1, 13],
+              [2, -1, 13],
+              [2, 1, 13],
+              [-2, 1, 13]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-4, -2, -15],
+              [4, -2, -15],
+              [4, 2, -15],
+              [-4, 2, -15]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "vector_twin_1_mesh"
+      },
+      {
+        "name": "Boom 1",
+        "vertices": [
+          [-6, -3, -15],
+          [-12, -3, -15],
+          [-12, 3, -15],
+          [-6, 3, -15],
+          [-19, -2, 21],
+          [-15, -2, 21],
+          [-15, 2, 21],
+          [-19, 2, 21]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-18, -1, 21],
+              [-16, -1, 21],
+              [-16, 1, 21],
+              [-18, 1, 21]
+            ],
+            "closed": true
+          },
+          {
+            "normal": null,
+            "points": [
+              [-17, 0, 21],
+              [-17, 0, 25]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "vector_twin_2_mesh"
+      },
+      {
+        "name": "Boom 2",
+        "vertices": [
+          [6, -3, -15],
+          [12, -3, -15],
+          [12, 3, -15],
+          [6, 3, -15],
+          [15, -2, 21],
+          [19, -2, 21],
+          [19, 2, 21],
+          [15, 2, 21]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [16, -1, 21],
+              [18, -1, 21],
+              [18, 1, 21],
+              [16, 1, 21]
+            ],
+            "closed": true
+          },
+          {
+            "normal": null,
+            "points": [
+              [17, 0, 21],
+              [17, 0, 25]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "vector_twin_3_mesh"
+      },
+      {
+        "name": "Transverse mount",
+        "vertices": [
+          [-12, -3, -18],
+          [12, -3, -18],
+          [12, 3, -18],
+          [-12, 3, -18],
+          [-12, -3, -15],
+          [12, -3, -15],
+          [12, 3, -15],
+          [-12, 3, -15]
+        ],
+        "details": [],
+        "label": "vector_twin_4_mesh"
+      },
+      {
+        "name": "Corner jet",
+        "vertices": [
+          [-11, -6, -22],
+          [-7, -6, -22],
+          [-6, -5, -22],
+          [-6, -1, -22],
+          [-7, 0, -22],
+          [-11, 0, -22],
+          [-12, -1, -22],
+          [-12, -5, -22],
+          [-11, -6, -18],
+          [-7, -6, -18],
+          [-6, -5, -18],
+          [-6, -1, -18],
+          [-7, 0, -18],
+          [-11, 0, -18],
+          [-12, -1, -18],
+          [-12, -5, -18]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-10, -4, -22],
+              [-8, -4, -22],
+              [-8, -2, -22],
+              [-10, -2, -22]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "vector_twin_5_mesh"
+      },
+      {
+        "name": "Corner jet",
+        "vertices": [
+          [-11, 0, -22],
+          [-7, 0, -22],
+          [-6, 1, -22],
+          [-6, 5, -22],
+          [-7, 6, -22],
+          [-11, 6, -22],
+          [-12, 5, -22],
+          [-12, 1, -22],
+          [-11, 0, -18],
+          [-7, 0, -18],
+          [-6, 1, -18],
+          [-6, 5, -18],
+          [-7, 6, -18],
+          [-11, 6, -18],
+          [-12, 5, -18],
+          [-12, 1, -18]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-10, 2, -22],
+              [-8, 2, -22],
+              [-8, 4, -22],
+              [-10, 4, -22]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "vector_twin_6_mesh"
+      },
+      {
+        "name": "Corner jet",
+        "vertices": [
+          [7, -6, -22],
+          [11, -6, -22],
+          [12, -5, -22],
+          [12, -1, -22],
+          [11, 0, -22],
+          [7, 0, -22],
+          [6, -1, -22],
+          [6, -5, -22],
+          [7, -6, -18],
+          [11, -6, -18],
+          [12, -5, -18],
+          [12, -1, -18],
+          [11, 0, -18],
+          [7, 0, -18],
+          [6, -1, -18],
+          [6, -5, -18]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [8, -4, -22],
+              [10, -4, -22],
+              [10, -2, -22],
+              [8, -2, -22]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "vector_twin_7_mesh"
+      },
+      {
+        "name": "Corner jet",
+        "vertices": [
+          [7, 0, -22],
+          [11, 0, -22],
+          [12, 1, -22],
+          [12, 5, -22],
+          [11, 6, -22],
+          [7, 6, -22],
+          [6, 5, -22],
+          [6, 1, -22],
+          [7, 0, -18],
+          [11, 0, -18],
+          [12, 1, -18],
+          [12, 5, -18],
+          [11, 6, -18],
+          [7, 6, -18],
+          [6, 5, -18],
+          [6, 1, -18]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [8, 2, -22],
+              [10, 2, -22],
+              [10, 4, -22],
+              [8, 4, -22]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "vector_twin_8_mesh"
+      }
+    ],
+    "factions": [
+      "Rim Syndicate"
+    ],
+    "fleet_role": "Convoy Escort",
+    "roles_by_faction": {
+      "Rim Syndicate": [
+        "Convoy Escort",
+        "Patrol / Police"
+      ]
+    }
+  },
+  "hammerhead_rcs": {
+    "name": "Hammerhead RCS Gunship",
+    "category": "Starfury / RCS",
+    "size_tier": "M",
+    "flight_model": "Decoupled RCS",
+    "ai_tactic": "Escort",
+    "description": "Four stern jets hold the wide gun deck on target. Core and Hegemony escorts share this design with Syndicate contractors.",
+    "mass": 148,
+    "turn": 6,
+    "speed": 39,
+    "shields": 59,
+    "cargo": 5,
+    "slots": 8,
+    "price": 18300,
+    "parts": [
+      {
+        "name": "Fire control",
+        "vertices": [
+          [-20, -5, 8],
+          [20, -5, 8],
+          [23, -2, 8],
+          [23, 2, 8],
+          [20, 5, 8],
+          [-20, 5, 8],
+          [-23, 2, 8],
+          [-23, -2, 8],
+          [-20, -5, 16],
+          [20, -5, 16],
+          [23, -2, 16],
+          [23, 2, 16],
+          [20, 5, 16],
+          [-20, 5, 16],
+          [-23, 2, 16],
+          [-23, -2, 16]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-7, -2, 16],
+              [7, -2, 16],
+              [7, 2, 16],
+              [-7, 2, 16]
+            ],
+            "closed": true
+          },
+          {
+            "normal": null,
+            "points": [
+              [-17, 0, 16],
+              [-17, 0, 24]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [17, 0, 16],
+              [17, 0, 24]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "hammerhead_rcs_1_mesh"
+      },
+      {
+        "name": "Trunk",
+        "vertices": [
+          [-7, -7, -17],
+          [7, -7, -17],
+          [7, 7, -17],
+          [-7, 7, -17],
+          [-7, -7, 8],
+          [7, -7, 8],
+          [7, 7, 8],
+          [-7, 7, 8]
+        ],
+        "details": [
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-4, 7, -7],
+              [4, 7, -7],
+              [4, 7, 4],
+              [-4, 7, 4]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "hammerhead_rcs_2_mesh"
+      },
+      {
+        "name": "Jet 1",
+        "vertices": [
+          [-14, -12, -21],
+          [-6, -12, -21],
+          [-6, -4, -21],
+          [-14, -4, -21],
+          [-14, -12, -8],
+          [-6, -12, -8],
+          [-6, -4, -8],
+          [-14, -4, -8]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-12, -10, -21],
+              [-8, -10, -21],
+              [-8, -6, -21],
+              [-12, -6, -21]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "hammerhead_rcs_3_mesh"
+      },
+      {
+        "name": "Jet 2",
+        "vertices": [
+          [-14, 4, -21],
+          [-6, 4, -21],
+          [-6, 12, -21],
+          [-14, 12, -21],
+          [-14, 4, -8],
+          [-6, 4, -8],
+          [-6, 12, -8],
+          [-14, 12, -8]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-12, 6, -21],
+              [-8, 6, -21],
+              [-8, 10, -21],
+              [-12, 10, -21]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "hammerhead_rcs_4_mesh"
+      },
+      {
+        "name": "Jet 3",
+        "vertices": [
+          [6, -12, -21],
+          [14, -12, -21],
+          [14, -4, -21],
+          [6, -4, -21],
+          [6, -12, -8],
+          [14, -12, -8],
+          [14, -4, -8],
+          [6, -4, -8]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [8, -10, -21],
+              [12, -10, -21],
+              [12, -6, -21],
+              [8, -6, -21]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "hammerhead_rcs_5_mesh"
+      },
+      {
+        "name": "Jet 4",
+        "vertices": [
+          [6, 4, -21],
+          [14, 4, -21],
+          [14, 12, -21],
+          [6, 12, -21],
+          [6, 4, -8],
+          [14, 4, -8],
+          [14, 12, -8],
+          [6, 12, -8]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [8, 6, -21],
+              [12, 6, -21],
+              [12, 10, -21],
+              [8, 10, -21]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "hammerhead_rcs_6_mesh"
+      }
+    ],
+    "factions": [
+      "Federation Core",
+      "Rim Syndicate",
+      "Iron Hegemony"
+    ],
+    "fleet_role": "Convoy Escort"
+  },
+  "omega_destroyer": {
+    "name": "Omega-Class Centrifuge Destroyer",
+    "category": "Rotating Warships",
+    "size_tier": "XL",
+    "flight_model": "Capital",
+    "ai_tactic": "Capital Anchor",
+    "description": "Paired railguns flank a symmetrical bow. The Core crew lives in an octagonal drum turning between fixed bearing collars.",
+    "mass": 980,
+    "turn": 2,
+    "speed": 19,
+    "shields": 188,
+    "cargo": 72,
+    "slots": 16,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Weapons deck",
+        "vertices": [
+          [-11, -7, 7],
+          [11, -7, 7],
+          [13, -5, 7],
+          [13, 5, 7],
+          [11, 7, 7],
+          [-11, 7, 7],
+          [-13, 5, 7],
+          [-13, -5, 7],
+          [-11, -7, 23],
+          [11, -7, 23],
+          [13, -5, 23],
+          [13, 5, 23],
+          [11, 7, 23],
+          [-11, 7, 23],
+          [-13, 5, 23],
+          [-13, -5, 23]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-6, -2, 23],
+              [6, -2, 23],
+              [6, 2, 23],
+              [-6, 2, 23]
+            ],
+            "closed": true
+          },
+          {
+            "normal": null,
+            "points": [
+              [-10, 0, 23],
+              [-10, 0, 30]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [10, 0, 23],
+              [10, 0, 30]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "omega_destroyer_1_mesh"
+      },
+      {
+        "name": "Habitat drum",
+        "vertices": [
+          [-6, -18, -5],
+          [6, -18, -5],
+          [12, -12, -5],
+          [12, 12, -5],
+          [6, 18, -5],
+          [-6, 18, -5],
+          [-12, 12, -5],
+          [-12, -12, -5],
+          [-6, -18, 5],
+          [6, -18, 5],
+          [12, -12, 5],
+          [12, 12, 5],
+          [6, 18, 5],
+          [-6, 18, 5],
+          [-12, 12, 5],
+          [-12, -12, 5]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-4, -12, 5],
+              [4, -12, 5],
+              [8, -8, 5],
+              [8, 8, 5],
+              [4, 12, 5],
+              [-4, 12, 5],
+              [-8, 8, 5],
+              [-8, -8, 5]
+            ],
+            "closed": true
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": 0.9
+        },
+        "label": "omega_destroyer_2_mesh"
+      },
+      {
+        "name": "Drive block",
+        "vertices": [
+          [-8, -8, -26],
+          [8, -8, -26],
+          [10, -6, -26],
+          [10, 6, -26],
+          [8, 8, -26],
+          [-8, 8, -26],
+          [-10, 6, -26],
+          [-10, -6, -26],
+          [-8, -8, -8],
+          [8, -8, -8],
+          [10, -6, -8],
+          [10, 6, -8],
+          [8, 8, -8],
+          [-8, 8, -8],
+          [-10, 6, -8],
+          [-10, -6, -8]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-9, -6, -26],
+              [-1, -6, -26],
+              [-1, 6, -26],
+              [-9, 6, -26]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [1, -6, -26],
+              [9, -6, -26],
+              [9, 6, -26],
+              [1, 6, -26]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "omega_destroyer_3_mesh"
+      },
+      {
+        "name": "Fore collar",
+        "vertices": [
+          [-2, -3, 5],
+          [2, -3, 5],
+          [3, -2, 5],
+          [3, 2, 5],
+          [2, 3, 5],
+          [-2, 3, 5],
+          [-3, 2, 5],
+          [-3, -2, 5],
+          [-2, -3, 7],
+          [2, -3, 7],
+          [3, -2, 7],
+          [3, 2, 7],
+          [2, 3, 7],
+          [-2, 3, 7],
+          [-3, 2, 7],
+          [-3, -2, 7]
+        ],
+        "details": [],
+        "label": "omega_destroyer_4_mesh"
+      },
+      {
+        "name": "Aft collar",
+        "vertices": [
+          [-2, -3, -8],
+          [2, -3, -8],
+          [3, -2, -8],
+          [3, 2, -8],
+          [2, 3, -8],
+          [-2, 3, -8],
+          [-3, 2, -8],
+          [-3, -2, -8],
+          [-2, -3, -5],
+          [2, -3, -5],
+          [3, -2, -5],
+          [3, 2, -5],
+          [2, 3, -5],
+          [-2, 3, -5],
+          [-3, 2, -5],
+          [-3, -2, -5]
+        ],
+        "details": [],
+        "label": "omega_destroyer_5_mesh"
+      }
+    ],
+    "factions": [
+      "Federation Core"
+    ],
+    "fleet_role": "Carrier / Capital"
+  },
+  "leonov_cruiser": {
+    "name": "Leonov-Style Expedition Cruiser",
+    "category": "Rotating Warships",
+    "size_tier": "L",
+    "flight_model": "Capital",
+    "ai_tactic": "Convoy Command",
+    "description": "Six rotating crew sectors sustain long deployments. Syndicate commanders direct raids from the fixed bow, while Guild tenders coordinate convoys.",
+    "mass": 610,
+    "turn": 3,
+    "speed": 27,
+    "shields": 119,
+    "cargo": 52,
+    "slots": 11,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Command cone",
+        "vertices": [
+          [-5, -7, 8],
+          [5, -7, 8],
+          [8, -4, 8],
+          [8, 4, 8],
+          [5, 7, 8],
+          [-5, 7, 8],
+          [-8, 4, 8],
+          [-8, -4, 8],
+          [-3, -3, 27],
+          [3, -3, 27],
+          [4, -2, 27],
+          [4, 2, 27],
+          [3, 3, 27],
+          [-3, 3, 27],
+          [-4, 2, 27],
+          [-4, -2, 27]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-2, -1, 27],
+              [2, -1, 27],
+              [2, 1, 27],
+              [-2, 1, 27]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "leonov_cruiser_1_mesh"
+      },
+      {
+        "name": "Ring 1",
+        "vertices": [
+          [17, 0, -5],
+          [8, 14, -5],
+          [6, 10, -5],
+          [12, 0, -5],
+          [17, 0, 5],
+          [8, 14, 5],
+          [6, 10, 5],
+          [12, 0, 5]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [4, 0, 0],
+              [12, 0, 0]
+            ],
+            "closed": false
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": -1.1
+        },
+        "label": "leonov_cruiser_2_mesh"
+      },
+      {
+        "name": "Ring 2",
+        "vertices": [
+          [8, 14, -5],
+          [-9, 14, -5],
+          [-6, 10, -5],
+          [6, 10, -5],
+          [8, 14, 5],
+          [-9, 14, 5],
+          [-6, 10, 5],
+          [6, 10, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": -1.1
+        },
+        "label": "leonov_cruiser_3_mesh"
+      },
+      {
+        "name": "Ring 3",
+        "vertices": [
+          [-9, 14, -5],
+          [-17, 0, -5],
+          [-12, 0, -5],
+          [-6, 10, -5],
+          [-9, 14, 5],
+          [-17, 0, 5],
+          [-12, 0, 5],
+          [-6, 10, 5]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [-2, 4, 0],
+              [-6, 10, 0]
+            ],
+            "closed": false
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": -1.1
+        },
+        "label": "leonov_cruiser_4_mesh"
+      },
+      {
+        "name": "Ring 4",
+        "vertices": [
+          [-17, 0, -5],
+          [-9, -15, -5],
+          [-6, -10, -5],
+          [-12, 0, -5],
+          [-17, 0, 5],
+          [-9, -15, 5],
+          [-6, -10, 5],
+          [-12, 0, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": -1.1
+        },
+        "label": "leonov_cruiser_5_mesh"
+      },
+      {
+        "name": "Ring 5",
+        "vertices": [
+          [-9, -15, -5],
+          [8, -15, -5],
+          [6, -10, -5],
+          [-6, -10, -5],
+          [-9, -15, 5],
+          [8, -15, 5],
+          [6, -10, 5],
+          [-6, -10, 5]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [-2, -4, 0],
+              [-6, -10, 0]
+            ],
+            "closed": false
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": -1.1
+        },
+        "label": "leonov_cruiser_6_mesh"
+      },
+      {
+        "name": "Ring 6",
+        "vertices": [
+          [8, -15, -5],
+          [17, 0, -5],
+          [12, 0, -5],
+          [6, -10, -5],
+          [8, -15, 5],
+          [17, 0, 5],
+          [12, 0, 5],
+          [6, -10, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": -1.1
+        },
+        "label": "leonov_cruiser_7_mesh"
+      },
+      {
+        "name": "Drive block",
+        "vertices": [
+          [-14, -5, -24],
+          [14, -5, -24],
+          [16, -3, -24],
+          [16, 3, -24],
+          [14, 5, -24],
+          [-14, 5, -24],
+          [-16, 3, -24],
+          [-16, -3, -24],
+          [-14, -5, -14],
+          [14, -5, -14],
+          [16, -3, -14],
+          [16, 3, -14],
+          [14, 5, -14],
+          [-14, 5, -14],
+          [-16, 3, -14],
+          [-16, -3, -14]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-13, -3, -24],
+              [-1, -3, -24],
+              [-1, 3, -24],
+              [-13, 3, -24]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [1, -3, -24],
+              [13, -3, -24],
+              [13, 3, -24],
+              [1, 3, -24]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "leonov_cruiser_8_mesh"
+      },
+      {
+        "name": "Fore collar",
+        "vertices": [
+          [-2, -3, 5],
+          [2, -3, 5],
+          [3, -2, 5],
+          [3, 2, 5],
+          [2, 3, 5],
+          [-2, 3, 5],
+          [-3, 2, 5],
+          [-3, -2, 5],
+          [-2, -3, 8],
+          [2, -3, 8],
+          [3, -2, 8],
+          [3, 2, 8],
+          [2, 3, 8],
+          [-2, 3, 8],
+          [-3, 2, 8],
+          [-3, -2, 8]
+        ],
+        "details": [],
+        "label": "leonov_cruiser_9_mesh"
+      },
+      {
+        "name": "Rotary hub",
+        "vertices": [
+          [-2, -4, -5],
+          [2, -4, -5],
+          [4, -2, -5],
+          [4, 2, -5],
+          [2, 4, -5],
+          [-2, 4, -5],
+          [-4, 2, -5],
+          [-4, -2, -5],
+          [-2, -4, 5],
+          [2, -4, 5],
+          [4, -2, 5],
+          [4, 2, 5],
+          [2, 4, 5],
+          [-2, 4, 5],
+          [-4, 2, 5],
+          [-4, -2, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": -1.1
+        },
+        "label": "leonov_cruiser_10_mesh"
+      },
+      {
+        "name": "Aft collar",
+        "vertices": [
+          [-2, -3, -14],
+          [2, -3, -14],
+          [3, -2, -14],
+          [3, 2, -14],
+          [2, 3, -14],
+          [-2, 3, -14],
+          [-3, 2, -14],
+          [-3, -2, -14],
+          [-2, -3, -5],
+          [2, -3, -5],
+          [3, -2, -5],
+          [3, 2, -5],
+          [2, 3, -5],
+          [-2, 3, -5],
+          [-3, 2, -5],
+          [-3, -2, -5]
+        ],
+        "details": [],
+        "label": "leonov_cruiser_11_mesh"
+      }
+    ],
+    "factions": [
+      "Rim Syndicate",
+      "Free Traders Guild"
+    ],
+    "fleet_role": "Carrier / Capital"
+  },
+  "ring_frigate": {
+    "name": "Ring-Carrier Frigate",
+    "category": "Rotating Warships",
+    "size_tier": "XL",
+    "flight_model": "Capital",
+    "ai_tactic": "Blockade",
+    "description": "A rotating barracks ring surrounds the armored keel. Hegemony strike wings launch through the fixed bow slot to intercept relief flights.",
+    "mass": 850,
+    "turn": 2,
+    "speed": 22,
+    "shields": 157,
+    "cargo": 96,
+    "slots": 14,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Aft keel",
+        "vertices": [
+          [-4, -10, -24],
+          [4, -10, -24],
+          [4, 10, -24],
+          [-4, 10, -24],
+          [-4, -10, -8],
+          [4, -10, -8],
+          [4, 10, -8],
+          [-4, 10, -8]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-2, -7, -24],
+              [2, -7, -24],
+              [2, 7, -24],
+              [-2, 7, -24]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "ring_frigate_1_mesh"
+      },
+      {
+        "name": "Fore keel",
+        "vertices": [
+          [-4, -10, 8],
+          [4, -10, 8],
+          [4, 10, 8],
+          [-4, 10, 8],
+          [-4, -10, 15],
+          [4, -10, 15],
+          [4, 10, 15],
+          [-4, 10, 15]
+        ],
+        "details": [],
+        "label": "ring_frigate_2_mesh"
+      },
+      {
+        "name": "Ring 1",
+        "vertices": [
+          [24, 0, -3],
+          [12, 20, -3],
+          [10, 16, -3],
+          [20, 0, -3],
+          [24, 0, 3],
+          [12, 20, 3],
+          [10, 16, 3],
+          [20, 0, 3]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [4, 0, 0],
+              [20, 0, 0]
+            ],
+            "closed": false
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": 0.7
+        },
+        "label": "ring_frigate_3_mesh"
+      },
+      {
+        "name": "Ring 2",
+        "vertices": [
+          [12, 20, -3],
+          [-12, 20, -3],
+          [-10, 16, -3],
+          [10, 16, -3],
+          [12, 20, 3],
+          [-12, 20, 3],
+          [-10, 16, 3],
+          [10, 16, 3]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.7
+        },
+        "label": "ring_frigate_4_mesh"
+      },
+      {
+        "name": "Ring 3",
+        "vertices": [
+          [-12, 20, -3],
+          [-24, 0, -3],
+          [-20, 0, -3],
+          [-10, 16, -3],
+          [-12, 20, 3],
+          [-24, 0, 3],
+          [-20, 0, 3],
+          [-10, 16, 3]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [-2, 4, 0],
+              [-10, 16, 0]
+            ],
+            "closed": false
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": 0.7
+        },
+        "label": "ring_frigate_5_mesh"
+      },
+      {
+        "name": "Ring 4",
+        "vertices": [
+          [-24, 0, -3],
+          [-12, -20, -3],
+          [-10, -17, -3],
+          [-20, 0, -3],
+          [-24, 0, 3],
+          [-12, -20, 3],
+          [-10, -17, 3],
+          [-20, 0, 3]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.7
+        },
+        "label": "ring_frigate_6_mesh"
+      },
+      {
+        "name": "Ring 5",
+        "vertices": [
+          [-12, -20, -3],
+          [12, -20, -3],
+          [10, -17, -3],
+          [-10, -17, -3],
+          [-12, -20, 3],
+          [12, -20, 3],
+          [10, -17, 3],
+          [-10, -17, 3]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [-2, -4, 0],
+              [-10, -17, 0]
+            ],
+            "closed": false
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": 0.7
+        },
+        "label": "ring_frigate_7_mesh"
+      },
+      {
+        "name": "Ring 6",
+        "vertices": [
+          [12, -20, -3],
+          [24, 0, -3],
+          [20, 0, -3],
+          [10, -17, -3],
+          [12, -20, 3],
+          [24, 0, 3],
+          [20, 0, 3],
+          [10, -17, 3]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.7
+        },
+        "label": "ring_frigate_8_mesh"
+      },
+      {
+        "name": "Launch deck",
+        "vertices": [
+          [-9, -6, 15],
+          [9, -6, 15],
+          [9, 4, 15],
+          [-9, 4, 15],
+          [-9, -6, 25],
+          [9, -6, 25],
+          [9, 4, 25],
+          [-9, 4, 25]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-7, -2, 25],
+              [7, -2, 25],
+              [7, 2, 25],
+              [-7, 2, 25]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-5, -1, 25],
+              [5, -1, 25],
+              [5, 1, 25],
+              [-5, 1, 25]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "ring_frigate_9_mesh"
+      },
+      {
+        "name": "Fore collar",
+        "vertices": [
+          [-2, -3, 3],
+          [2, -3, 3],
+          [3, -2, 3],
+          [3, 2, 3],
+          [2, 3, 3],
+          [-2, 3, 3],
+          [-3, 2, 3],
+          [-3, -2, 3],
+          [-2, -3, 8],
+          [2, -3, 8],
+          [3, -2, 8],
+          [3, 2, 8],
+          [2, 3, 8],
+          [-2, 3, 8],
+          [-3, 2, 8],
+          [-3, -2, 8]
+        ],
+        "details": [],
+        "label": "ring_frigate_10_mesh"
+      },
+      {
+        "name": "Rotary hub",
+        "vertices": [
+          [-2, -4, -3],
+          [2, -4, -3],
+          [4, -2, -3],
+          [4, 2, -3],
+          [2, 4, -3],
+          [-2, 4, -3],
+          [-4, 2, -3],
+          [-4, -2, -3],
+          [-2, -4, 3],
+          [2, -4, 3],
+          [4, -2, 3],
+          [4, 2, 3],
+          [2, 4, 3],
+          [-2, 4, 3],
+          [-4, 2, 3],
+          [-4, -2, 3]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.7
+        },
+        "label": "ring_frigate_11_mesh"
+      },
+      {
+        "name": "Aft collar",
+        "vertices": [
+          [-2, -3, -8],
+          [2, -3, -8],
+          [3, -2, -8],
+          [3, 2, -8],
+          [2, 3, -8],
+          [-2, 3, -8],
+          [-3, 2, -8],
+          [-3, -2, -8],
+          [-2, -3, -3],
+          [2, -3, -3],
+          [3, -2, -3],
+          [3, 2, -3],
+          [2, 3, -3],
+          [-2, 3, -3],
+          [-3, 2, -3],
+          [-3, -2, -3]
+        ],
+        "details": [],
+        "label": "ring_frigate_12_mesh"
+      }
+    ],
+    "factions": [
+      "Iron Hegemony"
+    ],
+    "fleet_role": "Carrier / Capital"
+  },
+  "arrowhead_courier": {
+    "name": "Arrowhead Fast Courier",
+    "category": "Traders & Freighters",
+    "size_tier": "S",
+    "flight_model": "Coupled",
+    "ai_tactic": "Evade Scans",
+    "description": "A needle bow slips through blockade screens. Smugglers hide contraband under the delta wings and insurgents fit forward launchers.",
+    "mass": 43,
+    "turn": 8,
+    "speed": 69,
+    "shields": 17,
+    "cargo": 5,
+    "slots": 3,
+    "price": 5200,
+    "vertices": [
+      [-15, 0, -14],
+      [15, 0, -14],
+      [0, 5, -14],
+      [0, -3, -14],
+      [0, 0, 26]
+    ],
+    "details": [
+      {
+        "normal": [0, 0, -1],
+        "points": [
+          [-5, -1, -14],
+          [5, -1, -14],
+          [5, 1, -14],
+          [-5, 1, -14]
+        ],
+        "closed": true
+      },
+      {
+        "normal": [0, 0, -1],
+        "points": [
+          [-8, 0, -14],
+          [0, 3, -14],
+          [8, 0, -14]
+        ],
+        "closed": false
+      },
+      {
+        "normal": [0, 0, -1],
+        "points": [
+          [-10, 0, -14],
+          [0, -2, -14],
+          [10, 0, -14]
+        ],
+        "closed": false
+      },
+      {
+        "normal": [-8, 24, 3],
+        "points": [
+          [0, 4, -6],
+          [-3, 3, -6],
+          [-3, 1, 10],
+          [0, 2, 10]
+        ],
+        "closed": true
+      },
+      {
+        "normal": [8, 24, 3],
+        "points": [
+          [0, 4, -6],
+          [3, 3, -6],
+          [3, 1, 10],
+          [0, 2, 10]
+        ],
+        "closed": true
+      }
+    ],
+    "label": "arrowhead_courier_mesh",
+    "factions": [
+      "Rim Syndicate",
+      "Illegal / Underworld"
+    ],
+    "fleet_role": "Stealth / Hunter"
+  },
+  "rim_smuggler": {
+    "name": "Asymmetric Smuggler",
+    "category": "Traders & Freighters",
+    "size_tier": "M",
+    "flight_model": "Coupled",
+    "ai_tactic": "Evasive Weave",
+    "description": "Unequal drives balance a concealed cargo vault beside the cockpit. Rim couriers weave past patrols on the way to Anarchy ports.",
+    "mass": 104,
+    "turn": 6,
+    "speed": 48,
+    "shields": 31,
+    "cargo": 26,
+    "slots": 5,
+    "price": 10500,
+    "parts": [
+      {
+        "name": "Vault",
+        "vertices": [
+          [-2, -7, -17],
+          [14, -7, -17],
+          [17, -4, -17],
+          [17, 4, -17],
+          [14, 7, -17],
+          [-2, 7, -17],
+          [-5, 4, -17],
+          [-5, -4, -17],
+          [-2, -7, 12],
+          [14, -7, 12],
+          [17, -4, 12],
+          [17, 4, 12],
+          [14, 7, 12],
+          [-2, 7, 12],
+          [-5, 4, 12],
+          [-5, -4, 12]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-1, -4, 12],
+              [13, -4, 12],
+              [13, 4, 12],
+              [-1, 4, 12]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [0, 7, -10],
+              [12, 7, -10],
+              [12, 7, 6],
+              [0, 7, 6]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "rim_smuggler_1_mesh"
+      },
+      {
+        "name": "Cockpit",
+        "vertices": [
+          [-16, -5, -12],
+          [-4, -5, -12],
+          [-4, 5, -12],
+          [-16, 5, -12],
+          [-13, -2, 23],
+          [-7, -2, 23],
+          [-7, 2, 23],
+          [-13, 2, 23]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-12, -1, 23],
+              [-8, -1, 23],
+              [-8, 1, 23],
+              [-12, 1, 23]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-14, -3, -12],
+              [-6, -3, -12],
+              [-6, 3, -12],
+              [-14, 3, -12]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "rim_smuggler_2_mesh"
+      }
+    ],
+    "factions": [
+      "Rim Syndicate",
+      "Illegal / Underworld"
+    ],
+    "fleet_role": "Logistics / Trade"
+  },
+  "bulk_catamaran": {
+    "name": "Catamaran Bulk Freighter",
+    "category": "Traders & Freighters",
+    "size_tier": "L",
+    "flight_model": "Coupled",
+    "ai_tactic": "Defensive Trader",
+    "description": "Two Guild ore holds share a high bridge. The central channel clears oversized freight on short zero-G runs.",
+    "mass": 410,
+    "turn": 2,
+    "speed": 23,
+    "shields": 65,
+    "cargo": 114,
+    "slots": 7,
+    "price": 34500,
+    "parts": [
+      {
+        "name": "Bridge",
+        "vertices": [
+          [-13, 2, -5],
+          [13, 2, -5],
+          [13, 8, -5],
+          [-13, 8, -5],
+          [-13, 2, 5],
+          [13, 2, 5],
+          [13, 8, 5],
+          [-13, 8, 5]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-6, 4, 5],
+              [6, 4, 5],
+              [6, 6, 5],
+              [-6, 6, 5]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "bulk_catamaran_1_mesh"
+      },
+      {
+        "name": "Hold 1",
+        "vertices": [
+          [-18, -7, -20],
+          [-10, -7, -20],
+          [-7, -4, -20],
+          [-7, 4, -20],
+          [-10, 7, -20],
+          [-18, 7, -20],
+          [-21, 4, -20],
+          [-21, -4, -20],
+          [-18, -7, 20],
+          [-10, -7, 20],
+          [-7, -4, 20],
+          [-7, 4, 20],
+          [-10, 7, 20],
+          [-18, 7, 20],
+          [-21, 4, 20],
+          [-21, -4, 20]
+        ],
+        "details": [
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-18, 7, -13],
+              [-10, 7, -13],
+              [-10, 7, 12],
+              [-18, 7, 12]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-18, -4, -20],
+              [-10, -4, -20],
+              [-10, 4, -20],
+              [-18, 4, -20]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "bulk_catamaran_2_mesh"
+      },
+      {
+        "name": "Hold 2",
+        "vertices": [
+          [10, -7, -20],
+          [18, -7, -20],
+          [21, -4, -20],
+          [21, 4, -20],
+          [18, 7, -20],
+          [10, 7, -20],
+          [7, 4, -20],
+          [7, -4, -20],
+          [10, -7, 20],
+          [18, -7, 20],
+          [21, -4, 20],
+          [21, 4, 20],
+          [18, 7, 20],
+          [10, 7, 20],
+          [7, 4, 20],
+          [7, -4, 20]
+        ],
+        "details": [
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [10, 7, -13],
+              [18, 7, -13],
+              [18, 7, 12],
+              [10, 7, 12]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [10, -4, -20],
+              [18, -4, -20],
+              [18, 4, -20],
+              [10, 4, -20]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "bulk_catamaran_3_mesh"
+      }
+    ],
+    "factions": [
+      "Free Traders Guild"
+    ],
+    "fleet_role": "Logistics / Trade"
+  },
+  "convoy_barge": {
+    "name": "Armored Convoy Barge",
+    "category": "Traders & Freighters",
+    "size_tier": "L",
+    "flight_model": "Coupled",
+    "ai_tactic": "Hold Formation",
+    "description": "Three armored freight cells carry war supplies. A dorsal turret covers the slow turn through a blockade under fighter escort.",
+    "mass": 520,
+    "turn": 2,
+    "speed": 21,
+    "shields": 93,
+    "cargo": 98,
+    "slots": 10,
+    "price": 41400,
+    "parts": [
+      {
+        "name": "Cell 1",
+        "vertices": [
+          [-9, -8, -21],
+          [9, -8, -21],
+          [12, -5, -21],
+          [12, 5, -21],
+          [9, 8, -21],
+          [-9, 8, -21],
+          [-12, 5, -21],
+          [-12, -5, -21],
+          [-9, -8, -7],
+          [9, -8, -7],
+          [12, -5, -7],
+          [12, 5, -7],
+          [9, 8, -7],
+          [-9, 8, -7],
+          [-12, 5, -7],
+          [-12, -5, -7]
+        ],
+        "details": [
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-8, 8, -19],
+              [8, 8, -19],
+              [8, 8, -9],
+              [-8, 8, -9]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-8, -3, -7],
+              [8, -3, -7],
+              [8, 3, -7],
+              [-8, 3, -7]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "convoy_barge_1_mesh"
+      },
+      {
+        "name": "Cell 2",
+        "vertices": [
+          [-11, -8, -7],
+          [11, -8, -7],
+          [14, -5, -7],
+          [14, 5, -7],
+          [11, 8, -7],
+          [-11, 8, -7],
+          [-14, 5, -7],
+          [-14, -5, -7],
+          [-11, -8, 7],
+          [11, -8, 7],
+          [14, -5, 7],
+          [14, 5, 7],
+          [11, 8, 7],
+          [-11, 8, 7],
+          [-14, 5, 7],
+          [-14, -5, 7]
+        ],
+        "details": [
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-10, 8, -5],
+              [10, 8, -5],
+              [10, 8, 5],
+              [-10, 8, 5]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-10, -3, 7],
+              [10, -3, 7],
+              [10, 3, 7],
+              [-10, 3, 7]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "convoy_barge_2_mesh"
+      },
+      {
+        "name": "Cell 3",
+        "vertices": [
+          [-7, -8, 7],
+          [7, -8, 7],
+          [10, -5, 7],
+          [10, 5, 7],
+          [7, 8, 7],
+          [-7, 8, 7],
+          [-10, 5, 7],
+          [-10, -5, 7],
+          [-7, -8, 21],
+          [7, -8, 21],
+          [10, -5, 21],
+          [10, 5, 21],
+          [7, 8, 21],
+          [-7, 8, 21],
+          [-10, 5, 21],
+          [-10, -5, 21]
+        ],
+        "details": [
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-6, 8, 9],
+              [6, 8, 9],
+              [6, 8, 19],
+              [-6, 8, 19]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-6, -3, 21],
+              [6, -3, 21],
+              [6, 3, 21],
+              [-6, 3, 21]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "convoy_barge_3_mesh"
+      },
+      {
+        "name": "Turret",
+        "vertices": [
+          [-5, 8, -5],
+          [5, 8, -5],
+          [5, 14, -5],
+          [-5, 14, -5],
+          [-4, 9, 3],
+          [4, 9, 3],
+          [4, 13, 3],
+          [-4, 13, 3]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [-3, 11, 3],
+              [-3, 11, 16]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [3, 11, 3],
+              [3, 11, 16]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "convoy_barge_4_mesh"
+      }
+    ],
+    "factions": [
+      "Iron Hegemony",
+      "Federation Core"
+    ],
+    "fleet_role": "Logistics / Trade"
+  },
+  "razorback_raider": {
+    "name": "Razorback Pirate Raider",
+    "category": "Military & Pirates",
+    "size_tier": "M",
+    "flight_model": "Coupled",
+    "ai_tactic": "Joust",
+    "description": "Cartel escorts feign distress beside a Q-ship. Pirate and Syndicate crews use the twin guns for fast passes beyond the 48-unit safe zone.",
+    "mass": 97,
+    "turn": 7,
+    "speed": 51,
+    "shields": 33,
+    "cargo": 9,
+    "slots": 6,
+    "price": 0,
+    "vertices": [
+      [-18, 0, -12],
+      [18, 0, -12],
+      [0, -6, -12],
+      [0, 12, -12],
+      [-6, 0, 18],
+      [6, 0, 18],
+      [0, 4, 18],
+      [0, -2, 18]
+    ],
+    "details": [
+      {
+        "normal": [0, 0, -1],
+        "points": [
+          [-5, -2, -12],
+          [5, -2, -12],
+          [5, 2, -12],
+          [-5, 2, -12]
+        ],
+        "closed": true
+      },
+      {
+        "normal": null,
+        "points": [
+          [0, 12, -12],
+          [0, 16, -8],
+          [0, 8, 3]
+        ],
+        "closed": false
+      },
+      {
+        "normal": null,
+        "points": [
+          [-4, 0, 18],
+          [-4, 0, 27]
+        ],
+        "closed": false
+      },
+      {
+        "normal": null,
+        "points": [
+          [4, 0, 18],
+          [4, 0, 27]
+        ],
+        "closed": false
+      }
+    ],
+    "label": "razorback_raider_mesh",
+    "factions": [
+      "Illegal / Underworld",
+      "Rim Syndicate"
+    ],
+    "fleet_role": "Convoy Escort",
+    "roles_by_faction": {
+      "Rim Syndicate": [
+        "Assault / Bomber"
+      ]
+    }
+  },
+  "aegis_interceptor": {
+    "name": "Aegis Heavy Interceptor",
+    "category": "Military & Pirates",
+    "size_tier": "M",
+    "flight_model": "Coupled",
+    "ai_tactic": "Pursuit",
+    "description": "Wingtip sensors triangulate fleeing raiders. Guild insurers hire Core hunter crews to protect exposed trade lanes.",
+    "mass": 123,
+    "turn": 8,
+    "speed": 54,
+    "shields": 52,
+    "cargo": 3,
+    "slots": 7,
+    "price": 15100,
+    "vertices": [
+      [26, 0, -2],
+      [-26, 0, -2],
+      [0, 8, -2],
+      [0, -8, -2],
+      [0, 0, 22],
+      [0, 0, -18]
+    ],
+    "details": [
+      {
+        "normal": [-12, 39, 13],
+        "points": [
+          [-13, 4, -2],
+          [0, 4, 10],
+          [0, 6, 4]
+        ],
+        "closed": true
+      },
+      {
+        "normal": [12, 39, 13],
+        "points": [
+          [13, 4, -2],
+          [0, 4, 10],
+          [0, 6, 4]
+        ],
+        "closed": true
+      },
+      {
+        "normal": null,
+        "points": [
+          [-26, 0, -2],
+          [-26, 0, 7]
+        ],
+        "closed": false
+      },
+      {
+        "normal": null,
+        "points": [
+          [26, 0, -2],
+          [26, 0, 7]
+        ],
+        "closed": false
+      }
+    ],
+    "label": "aegis_interceptor_mesh",
+    "factions": [
+      "Federation Core",
+      "Free Traders Guild"
+    ],
+    "fleet_role": "Stealth / Hunter"
+  },
+  "valkyrie_bomber": {
+    "name": "Valkyrie Assault Bomber",
+    "category": "Military & Pirates",
+    "size_tier": "L",
+    "flight_model": "Coupled",
+    "ai_tactic": "Missile Salvo",
+    "description": "Twin recessed bays launch saturation strikes. Hegemony wings also screen siege ships, while Core squadrons attack blockades.",
+    "mass": 244,
+    "turn": 4,
+    "speed": 38,
+    "shields": 78,
+    "cargo": 16,
+    "slots": 12,
+    "price": 26800,
+    "parts": [
+      {
+        "name": "Wing",
+        "vertices": [
+          [-24, -2, -11],
+          [24, -2, -11],
+          [24, 2, -11],
+          [-24, 2, -11],
+          [-17, -2, 6],
+          [17, -2, 6],
+          [17, 2, 6],
+          [-17, 2, 6]
+        ],
+        "details": [
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-5, 2, -6],
+              [5, 2, -6],
+              [5, 2, 3],
+              [-5, 2, 3]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "valkyrie_bomber_1_mesh"
+      },
+      {
+        "name": "Cockpit",
+        "vertices": [
+          [-3, -5, -8],
+          [3, -5, -8],
+          [5, -3, -8],
+          [5, 3, -8],
+          [3, 5, -8],
+          [-3, 5, -8],
+          [-5, 3, -8],
+          [-5, -3, -8],
+          [-2, -3, 22],
+          [2, -3, 22],
+          [3, -2, 22],
+          [3, 2, 22],
+          [2, 3, 22],
+          [-2, 3, 22],
+          [-3, 2, 22],
+          [-3, -2, 22]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-2, -1, 22],
+              [2, -1, 22],
+              [2, 1, 22],
+              [-2, 1, 22]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "valkyrie_bomber_2_mesh"
+      },
+      {
+        "name": "Bay 1",
+        "vertices": [
+          [-17, -8, -19],
+          [-9, -8, -19],
+          [-7, -6, -19],
+          [-7, 2, -19],
+          [-9, 4, -19],
+          [-17, 4, -19],
+          [-19, 2, -19],
+          [-19, -6, -19],
+          [-17, -6, 14],
+          [-9, -6, 14],
+          [-8, -5, 14],
+          [-8, 1, 14],
+          [-9, 2, 14],
+          [-17, 2, 14],
+          [-18, 1, 14],
+          [-18, -5, 14]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-17, -6, -19],
+              [-9, -6, -19],
+              [-9, 2, -19],
+              [-17, 2, -19]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-16, -4, 14],
+              [-10, -4, 14],
+              [-10, 0, 14],
+              [-16, 0, 14]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "valkyrie_bomber_3_mesh"
+      },
+      {
+        "name": "Bay 2",
+        "vertices": [
+          [9, -8, -19],
+          [17, -8, -19],
+          [19, -6, -19],
+          [19, 2, -19],
+          [17, 4, -19],
+          [9, 4, -19],
+          [7, 2, -19],
+          [7, -6, -19],
+          [9, -6, 14],
+          [17, -6, 14],
+          [18, -5, 14],
+          [18, 1, 14],
+          [17, 2, 14],
+          [9, 2, 14],
+          [8, 1, 14],
+          [8, -5, 14]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [9, -6, -19],
+              [17, -6, -19],
+              [17, 2, -19],
+              [9, 2, -19]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [10, -4, 14],
+              [16, -4, 14],
+              [16, 0, 14],
+              [10, 0, 14]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "valkyrie_bomber_4_mesh"
+      }
+    ],
+    "factions": [
+      "Iron Hegemony",
+      "Federation Core"
+    ],
+    "fleet_role": "Assault / Bomber",
+    "roles_by_faction": {
+      "Iron Hegemony": [
+        "Assault / Bomber",
+        "Convoy Escort"
+      ]
+    }
+  },
+  "spindle_station": {
+    "name": "Spindle Habitat Station",
+    "category": "Stations",
+    "size_tier": "Station",
+    "flight_model": "Station",
+    "ai_tactic": "Axial Docking",
+    "description": "Fixed transfer towers flank rotating living quarters. Syndicate mining ports and hidden cartel strongholds use the same axial dock.",
+    "mass": 0,
+    "turn": 0,
+    "speed": 0,
+    "shields": 114,
+    "cargo": 0,
+    "slots": 0,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Docking hub",
+        "vertices": [
+          [-5, -7, 11],
+          [5, -7, 11],
+          [8, -4, 11],
+          [8, 4, 11],
+          [5, 7, 11],
+          [-5, 7, 11],
+          [-8, 4, 11],
+          [-8, -4, 11],
+          [-5, -7, 24],
+          [5, -7, 24],
+          [8, -4, 24],
+          [8, 4, 24],
+          [5, 7, 24],
+          [-5, 7, 24],
+          [-8, 4, 24],
+          [-8, -4, 24]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-6, -3, 24],
+              [6, -3, 24],
+              [6, 3, 24],
+              [-6, 3, 24]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-4, -2, 24],
+              [4, -2, 24],
+              [4, 2, 24],
+              [-4, 2, 24]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "spindle_station_1_mesh"
+      },
+      {
+        "name": "Habitat drum",
+        "vertices": [
+          [-9, -23, -6],
+          [9, -23, -6],
+          [23, -9, -6],
+          [23, 9, -6],
+          [9, 23, -6],
+          [-9, 23, -6],
+          [-23, 9, -6],
+          [-23, -9, -6],
+          [-9, -23, 6],
+          [9, -23, 6],
+          [23, -9, 6],
+          [23, 9, 6],
+          [9, 23, 6],
+          [-9, 23, 6],
+          [-23, 9, 6],
+          [-23, -9, 6]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-6, -16, 6],
+              [6, -16, 6],
+              [15, -6, 6],
+              [15, 6, 6],
+              [6, 15, 6],
+              [-6, 15, 6],
+              [-16, 6, 6],
+              [-16, -6, 6]
+            ],
+            "closed": true
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": 0.5
+        },
+        "label": "spindle_station_2_mesh"
+      },
+      {
+        "name": "Fore collar",
+        "vertices": [
+          [-3, -4, 6],
+          [3, -4, 6],
+          [4, -3, 6],
+          [4, 3, 6],
+          [3, 4, 6],
+          [-3, 4, 6],
+          [-4, 3, 6],
+          [-4, -3, 6],
+          [-3, -4, 11],
+          [3, -4, 11],
+          [4, -3, 11],
+          [4, 3, 11],
+          [3, 4, 11],
+          [-3, 4, 11],
+          [-4, 3, 11],
+          [-4, -3, 11]
+        ],
+        "details": [],
+        "label": "spindle_station_3_mesh"
+      },
+      {
+        "name": "Aft collar",
+        "vertices": [
+          [-3, -4, -11],
+          [3, -4, -11],
+          [4, -3, -11],
+          [4, 3, -11],
+          [3, 4, -11],
+          [-3, 4, -11],
+          [-4, 3, -11],
+          [-4, -3, -11],
+          [-3, -4, -6],
+          [3, -4, -6],
+          [4, -3, -6],
+          [4, 3, -6],
+          [3, 4, -6],
+          [-3, 4, -6],
+          [-4, 3, -6],
+          [-4, -3, -6]
+        ],
+        "details": [],
+        "label": "spindle_station_4_mesh"
+      },
+      {
+        "name": "Transfer tower",
+        "vertices": [
+          [-5, -7, -24],
+          [5, -7, -24],
+          [8, -4, -24],
+          [8, 4, -24],
+          [5, 7, -24],
+          [-5, 7, -24],
+          [-8, 4, -24],
+          [-8, -4, -24],
+          [-5, -7, -11],
+          [5, -7, -11],
+          [8, -4, -11],
+          [8, 4, -11],
+          [5, 7, -11],
+          [-5, 7, -11],
+          [-8, 4, -11],
+          [-8, -4, -11]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-5, -2, -24],
+              [5, -2, -24],
+              [5, 2, -24],
+              [-5, 2, -24]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "spindle_station_5_mesh"
+      }
+    ],
+    "factions": [
+      "Rim Syndicate",
+      "Illegal / Underworld"
+    ],
+    "fleet_role": "Stations"
+  },
+  "tetra_outpost": {
+    "name": "Tetra-Beacon Outpost",
+    "category": "Stations",
+    "size_tier": "Station",
+    "flight_model": "Station",
+    "ai_tactic": "Relay",
+    "description": "Four aerials guide smugglers to a single zero-G transfer berth. Visiting crews leave after unloading.",
+    "mass": 0,
+    "turn": 0,
+    "speed": 0,
+    "shields": 64,
+    "cargo": 0,
+    "slots": 0,
+    "price": 0,
+    "vertices": [
+      [0, 0, -20],
+      [-20, 0, 0],
+      [20, 0, 0],
+      [0, 20, 0],
+      [0, -20, 0],
+      [-10, 0, 10],
+      [10, 0, 10],
+      [0, 10, 10],
+      [0, -10, 10]
+    ],
+    "details": [
+      {
+        "normal": [0, 0, 1],
+        "points": [
+          [-6, -2, 10],
+          [6, -2, 10],
+          [6, 2, 10],
+          [-6, 2, 10]
+        ],
+        "closed": true
+      },
+      {
+        "normal": [0, 0, 1],
+        "points": [
+          [-4, -1, 10],
+          [4, -1, 10],
+          [4, 1, 10],
+          [-4, 1, 10]
+        ],
+        "closed": true
+      },
+      {
+        "normal": null,
+        "points": [
+          [20, 0, 0],
+          [28, 0, -6]
+        ],
+        "closed": false
+      },
+      {
+        "normal": null,
+        "points": [
+          [-20, 0, 0],
+          [-28, 0, -6]
+        ],
+        "closed": false
+      },
+      {
+        "normal": null,
+        "points": [
+          [0, 20, 0],
+          [0, 28, -6]
+        ],
+        "closed": false
+      },
+      {
+        "normal": null,
+        "points": [
+          [0, -20, 0],
+          [0, -28, -6]
+        ],
+        "closed": false
+      }
+    ],
+    "label": "tetra_outpost_mesh",
+    "factions": [
+      "Illegal / Underworld"
+    ],
+    "fleet_role": "Stations"
+  },
+  "citadel_station": {
+    "name": "Fortress Citadel",
+    "category": "Stations",
+    "size_tier": "Station",
+    "flight_model": "Station",
+    "ai_tactic": "Port Defense",
+    "description": "Four casemates cover the armored approach to a Hegemony blockade depot. Relief crews rotate through short zero-G watches.",
+    "mass": 0,
+    "turn": 0,
+    "speed": 0,
+    "shields": 230,
+    "cargo": 0,
+    "slots": 0,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Bastion",
+        "vertices": [
+          [-12, -19, -13],
+          [12, -19, -13],
+          [22, -9, -13],
+          [22, 9, -13],
+          [12, 19, -13],
+          [-12, 19, -13],
+          [-22, 9, -13],
+          [-22, -9, -13],
+          [-10, -17, 9],
+          [10, -17, 9],
+          [19, -8, 9],
+          [19, 8, 9],
+          [10, 17, 9],
+          [-10, 17, 9],
+          [-19, 8, 9],
+          [-19, -8, 9]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [-14, -12, 9],
+              [-14, -12, 20]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [-14, 12, 9],
+              [-14, 12, 20]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [14, -12, 9],
+              [14, -12, 20]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [14, 12, 9],
+              [14, 12, 20]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "citadel_station_1_mesh"
+      },
+      {
+        "name": "Blast collar",
+        "vertices": [
+          [-9, -11, 9],
+          [9, -11, 9],
+          [14, -6, 9],
+          [14, 6, 9],
+          [9, 11, 9],
+          [-9, 11, 9],
+          [-14, 6, 9],
+          [-14, -6, 9],
+          [-8, -9, 21],
+          [8, -9, 21],
+          [12, -5, 21],
+          [12, 5, 21],
+          [8, 9, 21],
+          [-8, 9, 21],
+          [-12, 5, 21],
+          [-12, -5, 21]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-9, -5, 21],
+              [9, -5, 21],
+              [9, 5, 21],
+              [-9, 5, 21]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-7, -3, 21],
+              [7, -3, 21],
+              [7, 3, 21],
+              [-7, 3, 21]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "citadel_station_2_mesh"
+      }
+    ],
+    "factions": [
+      "Iron Hegemony"
+    ],
+    "fleet_role": "Stations"
+  },
+  "oneill_station": {
+    "name": "O'Neill Cylinder Station",
+    "category": "Stations",
+    "size_tier": "Station",
+    "flight_model": "Station",
+    "ai_tactic": "Axial Docking",
+    "description": "Core and Guild crews live inside the spinning garden cylinder. The axial dock and paired solar grids stay fixed on bearing collars.",
+    "mass": 0,
+    "turn": 0,
+    "speed": 0,
+    "shields": 156,
+    "cargo": 0,
+    "slots": 0,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Dock collar",
+        "vertices": [
+          [-4, -6, 17],
+          [4, -6, 17],
+          [6, -4, 17],
+          [6, 4, 17],
+          [4, 6, 17],
+          [-4, 6, 17],
+          [-6, 4, 17],
+          [-6, -4, 17],
+          [-4, -6, 25],
+          [4, -6, 25],
+          [6, -4, 25],
+          [6, 4, 25],
+          [4, 6, 25],
+          [-4, 6, 25],
+          [-6, 4, 25],
+          [-6, -4, 25]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-5, -2, 25],
+              [5, -2, 25],
+              [5, 2, 25],
+              [-5, 2, 25]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-4, -1, 25],
+              [4, -1, 25],
+              [4, 1, 25],
+              [-4, 1, 25]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "oneill_station_1_mesh"
+      },
+      {
+        "name": "Garden cylinder",
+        "vertices": [
+          [-6, -13, -9],
+          [6, -13, -9],
+          [13, -6, -9],
+          [13, 6, -9],
+          [6, 13, -9],
+          [-6, 13, -9],
+          [-13, 6, -9],
+          [-13, -6, -9],
+          [-6, -13, 17],
+          [6, -13, 17],
+          [13, -6, 17],
+          [13, 6, 17],
+          [6, 13, 17],
+          [-6, 13, 17],
+          [-13, 6, 17],
+          [-13, -6, 17]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [-6, -12, 17],
+              [6, -12, 17],
+              [12, -6, 17],
+              [12, 6, 17],
+              [6, 12, 17],
+              [-6, 12, 17],
+              [-12, 6, 17],
+              [-12, -6, 17]
+            ],
+            "closed": true
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": 0.6
+        },
+        "label": "oneill_station_2_mesh"
+      },
+      {
+        "name": "Aft bearing collar",
+        "vertices": [
+          [-3, -4, -13],
+          [3, -4, -13],
+          [4, -3, -13],
+          [4, 3, -13],
+          [3, 4, -13],
+          [-3, 4, -13],
+          [-4, 3, -13],
+          [-4, -3, -13],
+          [-3, -4, -9],
+          [3, -4, -9],
+          [4, -3, -9],
+          [4, 3, -9],
+          [3, 4, -9],
+          [-3, 4, -9],
+          [-4, 3, -9],
+          [-4, -3, -9]
+        ],
+        "details": [],
+        "label": "oneill_station_3_mesh"
+      },
+      {
+        "name": "Service module",
+        "vertices": [
+          [-3, -5, -24],
+          [3, -5, -24],
+          [5, -3, -24],
+          [5, 3, -24],
+          [3, 5, -24],
+          [-3, 5, -24],
+          [-5, 3, -24],
+          [-5, -3, -24],
+          [-3, -5, -13],
+          [3, -5, -13],
+          [5, -3, -13],
+          [5, 3, -13],
+          [3, 5, -13],
+          [-3, 5, -13],
+          [-5, 3, -13],
+          [-5, -3, -13]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-3, -2, -24],
+              [3, -2, -24],
+              [3, 2, -24],
+              [-3, 2, -24]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "oneill_station_4_mesh"
+      },
+      {
+        "name": "Solar port",
+        "vertices": [
+          [-23, -1, -22],
+          [-5, -1, -22],
+          [-5, 1, -22],
+          [-23, 1, -22],
+          [-23, -1, -13],
+          [-5, -1, -13],
+          [-5, 1, -13],
+          [-23, 1, -13]
+        ],
+        "details": [
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-9, 1, -22],
+              [-9, 1, -13]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-13, 1, -22],
+              [-13, 1, -13]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-17, 1, -22],
+              [-17, 1, -13]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-21, 1, -22],
+              [-21, 1, -13]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-5, 1, -20],
+              [-22, 1, -20]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-5, 1, -16],
+              [-22, 1, -16]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "oneill_station_5_mesh"
+      },
+      {
+        "name": "Solar starboard",
+        "vertices": [
+          [5, -1, -22],
+          [23, -1, -22],
+          [23, 1, -22],
+          [5, 1, -22],
+          [5, -1, -13],
+          [23, -1, -13],
+          [23, 1, -13],
+          [5, 1, -13]
+        ],
+        "details": [
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [9, 1, -22],
+              [9, 1, -13]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [13, 1, -22],
+              [13, 1, -13]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [17, 1, -22],
+              [17, 1, -13]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [21, 1, -22],
+              [21, 1, -13]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [5, 1, -20],
+              [22, 1, -20]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [5, 1, -16],
+              [22, 1, -16]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "oneill_station_6_mesh"
+      }
+    ],
+    "factions": [
+      "Federation Core",
+      "Free Traders Guild"
+    ],
+    "fleet_role": "Stations"
+  },
+  "twin_drum_base": {
+    "name": "Twin Drum Naval Base",
+    "category": "Stations",
+    "size_tier": "Station",
+    "flight_model": "Station",
+    "ai_tactic": "Garrison",
+    "description": "Counter-rotating barracks sustain long sieges. Hegemony patrols resupply at the fixed berth between the drums.",
+    "mass": 0,
+    "turn": 0,
+    "speed": 0,
+    "shields": 218,
+    "cargo": 0,
+    "slots": 0,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Command",
+        "vertices": [
+          [-8, -8, -6],
+          [8, -8, -6],
+          [10, -6, -6],
+          [10, 6, -6],
+          [8, 8, -6],
+          [-8, 8, -6],
+          [-10, 6, -6],
+          [-10, -6, -6],
+          [-8, -8, 6],
+          [8, -8, 6],
+          [10, -6, 6],
+          [10, 6, 6],
+          [8, 8, 6],
+          [-8, 8, 6],
+          [-10, 6, 6],
+          [-10, -6, 6]
+        ],
+        "details": [
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-7, 8, -2],
+              [7, 8, -2],
+              [7, 8, 2],
+              [-7, 8, 2]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "twin_drum_base_1_mesh"
+      },
+      {
+        "name": "Fore collar",
+        "vertices": [
+          [-3, -4, 6],
+          [3, -4, 6],
+          [4, -3, 6],
+          [4, 3, 6],
+          [3, 4, 6],
+          [-3, 4, 6],
+          [-4, 3, 6],
+          [-4, -3, 6],
+          [-3, -4, 10],
+          [3, -4, 10],
+          [4, -3, 10],
+          [4, 3, 10],
+          [3, 4, 10],
+          [-3, 4, 10],
+          [-4, 3, 10],
+          [-4, -3, 10]
+        ],
+        "details": [],
+        "label": "twin_drum_base_2_mesh"
+      },
+      {
+        "name": "Aft collar",
+        "vertices": [
+          [-3, -4, -10],
+          [3, -4, -10],
+          [4, -3, -10],
+          [4, 3, -10],
+          [3, 4, -10],
+          [-3, 4, -10],
+          [-4, 3, -10],
+          [-4, -3, -10],
+          [-3, -4, -6],
+          [3, -4, -6],
+          [4, -3, -6],
+          [4, 3, -6],
+          [3, 4, -6],
+          [-3, 4, -6],
+          [-4, 3, -6],
+          [-4, -3, -6]
+        ],
+        "details": [],
+        "label": "twin_drum_base_3_mesh"
+      },
+      {
+        "name": "Fore barracks",
+        "vertices": [
+          [-8, -18, 10],
+          [8, -18, 10],
+          [18, -8, 10],
+          [18, 8, 10],
+          [8, 18, 10],
+          [-8, 18, 10],
+          [-18, 8, 10],
+          [-18, -8, 10],
+          [-8, -18, 19],
+          [8, -18, 19],
+          [18, -8, 19],
+          [18, 8, 19],
+          [8, 18, 19],
+          [-8, 18, 19],
+          [-18, 8, 19],
+          [-18, -8, 19]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [-7, -14, 19],
+              [7, -14, 19],
+              [14, -7, 19],
+              [14, 7, 19],
+              [7, 14, 19],
+              [-7, 14, 19],
+              [-14, 7, 19],
+              [-14, -7, 19]
+            ],
+            "closed": true
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": 0.7
+        },
+        "label": "twin_drum_base_4_mesh"
+      },
+      {
+        "name": "Aft barracks",
+        "vertices": [
+          [-8, -18, -19],
+          [8, -18, -19],
+          [18, -8, -19],
+          [18, 8, -19],
+          [8, 18, -19],
+          [-8, 18, -19],
+          [-18, 8, -19],
+          [-18, -8, -19],
+          [-8, -18, -10],
+          [8, -18, -10],
+          [18, -8, -10],
+          [18, 8, -10],
+          [8, 18, -10],
+          [-8, 18, -10],
+          [-18, 8, -10],
+          [-18, -8, -10]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [-7, -14, -19],
+              [7, -14, -19],
+              [14, -7, -19],
+              [14, 7, -19],
+              [7, 14, -19],
+              [-7, 14, -19],
+              [-14, 7, -19],
+              [-14, -7, -19]
+            ],
+            "closed": true
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": -0.7
+        },
+        "label": "twin_drum_base_5_mesh"
+      }
+    ],
+    "factions": [
+      "Iron Hegemony"
+    ],
+    "fleet_role": "Stations"
+  },
+  "atlas_carrier": {
+    "name": "Atlas Fleet Carrier",
+    "category": "Military & Pirates",
+    "size_tier": "XL",
+    "flight_model": "Capital",
+    "ai_tactic": "Launch Screen",
+    "description": "Twin launch lanes send Core fighters past the control island. The carrier stages short zero-G sorties from rotating naval bases.",
+    "mass": 1210,
+    "turn": 2,
+    "speed": 16,
+    "shields": 205,
+    "cargo": 118,
+    "slots": 18,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Hangar",
+        "vertices": [
+          [-10, -5, -24],
+          [10, -5, -24],
+          [12, -3, -24],
+          [12, 3, -24],
+          [10, 5, -24],
+          [-10, 5, -24],
+          [-12, 3, -24],
+          [-12, -3, -24],
+          [-10, -5, 24],
+          [10, -5, 24],
+          [12, -3, 24],
+          [12, 3, 24],
+          [10, 5, 24],
+          [-10, 5, 24],
+          [-12, 3, 24],
+          [-12, -3, 24]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-10, -4, 24],
+              [10, -4, 24],
+              [10, 4, 24],
+              [-10, 4, 24]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-8, -3, 24],
+              [8, -3, 24],
+              [8, 3, 24],
+              [-8, 3, 24]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "atlas_carrier_1_mesh"
+      },
+      {
+        "name": "Flight deck",
+        "vertices": [
+          [-16, 5, -25],
+          [16, 5, -25],
+          [16, 7, -25],
+          [-16, 7, -25],
+          [-16, 5, 25],
+          [16, 5, 25],
+          [16, 7, 25],
+          [-16, 7, 25]
+        ],
+        "details": [
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-12, 7, -23],
+              [-12, 7, 23]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-4, 7, -23],
+              [-4, 7, 23]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [0, 7, -23],
+              [0, 7, 23]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [8, 7, -23],
+              [8, 7, 23]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-11, 7, 15],
+              [-8, 7, 19],
+              [-5, 7, 15]
+            ],
+            "closed": false
+          },
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [1, 7, 15],
+              [4, 7, 19],
+              [7, 7, 15]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "atlas_carrier_2_mesh"
+      },
+      {
+        "name": "Island",
+        "vertices": [
+          [10, 7, -13],
+          [14, 7, -13],
+          [15, 8, -13],
+          [15, 14, -13],
+          [14, 15, -13],
+          [10, 15, -13],
+          [9, 14, -13],
+          [9, 8, -13],
+          [11, 8, 1],
+          [13, 8, 1],
+          [14, 9, 1],
+          [14, 13, 1],
+          [13, 14, 1],
+          [11, 14, 1],
+          [10, 13, 1],
+          [10, 9, 1]
+        ],
+        "details": [],
+        "label": "atlas_carrier_3_mesh"
+      },
+      {
+        "name": "Drive",
+        "vertices": [
+          [-8, -4, -29],
+          [8, -4, -29],
+          [10, -2, -29],
+          [10, 2, -29],
+          [8, 4, -29],
+          [-8, 4, -29],
+          [-10, 2, -29],
+          [-10, -2, -29],
+          [-8, -4, -24],
+          [8, -4, -24],
+          [10, -2, -24],
+          [10, 2, -24],
+          [8, 4, -24],
+          [-8, 4, -24],
+          [-10, 2, -24],
+          [-10, -2, -24]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-8, -2, -29],
+              [8, -2, -29],
+              [8, 2, -29],
+              [-8, 2, -29]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "atlas_carrier_4_mesh"
+      }
+    ],
+    "factions": [
+      "Federation Core"
+    ],
+    "fleet_role": "Carrier / Capital"
+  },
+  "iron_dreadnought": {
+    "name": "Iron Siege Dreadnought",
+    "category": "Rotating Warships",
+    "size_tier": "XL",
+    "flight_model": "Capital",
+    "ai_tactic": "Blockade",
+    "description": "A blunt ram protects the rotating barracks. The broad siege drive holds the blockade line outside the station safe zone.",
+    "mass": 1460,
+    "turn": 1,
+    "speed": 15,
+    "shields": 250,
+    "cargo": 34,
+    "slots": 20,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Ram",
+        "vertices": [
+          [-11, -10, 10],
+          [11, -10, 10],
+          [15, -6, 10],
+          [15, 6, 10],
+          [11, 10, 10],
+          [-11, 10, 10],
+          [-15, 6, 10],
+          [-15, -6, 10],
+          [-6, -2, 29],
+          [6, -2, 29],
+          [7, -1, 29],
+          [7, 1, 29],
+          [6, 2, 29],
+          [-6, 2, 29],
+          [-7, 1, 29],
+          [-7, -1, 29]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-5, -1, 29],
+              [5, -1, 29],
+              [5, 1, 29],
+              [-5, 1, 29]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "iron_dreadnought_1_mesh"
+      },
+      {
+        "name": "Fore collar",
+        "vertices": [
+          [-4, -5, 6],
+          [4, -5, 6],
+          [5, -4, 6],
+          [5, 4, 6],
+          [4, 5, 6],
+          [-4, 5, 6],
+          [-5, 4, 6],
+          [-5, -4, 6],
+          [-4, -5, 10],
+          [4, -5, 10],
+          [5, -4, 10],
+          [5, 4, 10],
+          [4, 5, 10],
+          [-4, 5, 10],
+          [-5, 4, 10],
+          [-5, -4, 10]
+        ],
+        "details": [],
+        "label": "iron_dreadnought_2_mesh"
+      },
+      {
+        "name": "Armor drum",
+        "vertices": [
+          [-11, -17, -7],
+          [11, -17, -7],
+          [17, -11, -7],
+          [17, 11, -7],
+          [11, 17, -7],
+          [-11, 17, -7],
+          [-17, 11, -7],
+          [-17, -11, -7],
+          [-11, -17, 6],
+          [11, -17, 6],
+          [17, -11, 6],
+          [17, 11, 6],
+          [11, 17, 6],
+          [-11, 17, 6],
+          [-17, 11, 6],
+          [-17, -11, 6]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [-7, -13, 6],
+              [7, -13, 6],
+              [13, -7, 6],
+              [13, 7, 6],
+              [7, 13, 6],
+              [-7, 13, 6],
+              [-13, 7, 6],
+              [-13, -7, 6]
+            ],
+            "closed": true
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": 0.8
+        },
+        "label": "iron_dreadnought_3_mesh"
+      },
+      {
+        "name": "Aft collar",
+        "vertices": [
+          [-4, -5, -11],
+          [4, -5, -11],
+          [5, -4, -11],
+          [5, 4, -11],
+          [4, 5, -11],
+          [-4, 5, -11],
+          [-5, 4, -11],
+          [-5, -4, -11],
+          [-4, -5, -7],
+          [4, -5, -7],
+          [5, -4, -7],
+          [5, 4, -7],
+          [4, 5, -7],
+          [-4, 5, -7],
+          [-5, 4, -7],
+          [-5, -4, -7]
+        ],
+        "details": [],
+        "label": "iron_dreadnought_4_mesh"
+      },
+      {
+        "name": "Siege drive",
+        "vertices": [
+          [-12, -10, -25],
+          [12, -10, -25],
+          [16, -6, -25],
+          [16, 6, -25],
+          [12, 10, -25],
+          [-12, 10, -25],
+          [-16, 6, -25],
+          [-16, -6, -25],
+          [-12, -10, -11],
+          [12, -10, -11],
+          [16, -6, -11],
+          [16, 6, -11],
+          [12, 10, -11],
+          [-12, 10, -11],
+          [-16, 6, -11],
+          [-16, -6, -11]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-12, -6, -25],
+              [12, -6, -25],
+              [12, 6, -25],
+              [-12, 6, -25]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-10, -4, -25],
+              [10, -4, -25],
+              [10, 4, -25],
+              [-10, 4, -25]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "iron_dreadnought_5_mesh"
+      }
+    ],
+    "factions": [
+      "Iron Hegemony"
+    ],
+    "fleet_role": "Carrier / Capital"
+  },
+  "wraith_stealth": {
+    "name": "Wraith Stealth Scout",
+    "category": "Military & Pirates",
+    "size_tier": "S",
+    "flight_model": "Decoupled RCS",
+    "ai_tactic": "Ambush",
+    "description": "A shallow diamond profile masks the approach of Core hunter wings and Hegemony pickets tracking relief convoys.",
+    "mass": 52,
+    "turn": 9,
+    "speed": 67,
+    "shields": 21,
+    "cargo": 2,
+    "slots": 4,
+    "price": 0,
+    "vertices": [
+      [-21, 0, -14],
+      [21, 0, -14],
+      [0, 3, -14],
+      [0, -3, -14],
+      [0, 0, 28]
+    ],
+    "details": [
+      {
+        "normal": null,
+        "points": [
+          [-14, 1, -14],
+          [-17, 8, -22],
+          [-21, 0, -14]
+        ],
+        "closed": true
+      },
+      {
+        "normal": null,
+        "points": [
+          [14, 1, -14],
+          [17, 8, -22],
+          [21, 0, -14]
+        ],
+        "closed": true
+      },
+      {
+        "normal": null,
+        "points": [
+          [-14, 1, -14],
+          [0, 0, 28]
+        ],
+        "closed": false
+      },
+      {
+        "normal": null,
+        "points": [
+          [14, 1, -14],
+          [0, 0, 28]
+        ],
+        "closed": false
+      },
+      {
+        "normal": [0, 0, -1],
+        "points": [
+          [-5, 0, -14],
+          [0, 2, -14],
+          [5, 0, -14],
+          [0, -1, -14]
+        ],
+        "closed": true
+      }
+    ],
+    "factions": [
+      "Federation Core",
+      "Iron Hegemony"
+    ],
+    "fleet_role": "Stealth / Hunter",
+    "label": "wraith_stealth_mesh"
+  },
+  "qship_merchant": {
+    "name": "False Manifest Q-Ship",
+    "category": "Traders & Freighters",
+    "size_tier": "M",
+    "flight_model": "Coupled",
+    "ai_tactic": "Feign Distress",
+    "description": "In The Phantom Convoy, a cartel freighter lures rescuers between two Razorbacks before uncovering its ventral and dorsal guns.",
+    "mass": 310,
+    "turn": 4,
+    "speed": 34,
+    "shields": 91,
+    "cargo": 42,
+    "slots": 9,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Cargo hold",
+        "vertices": [
+          [-11, -8, -13],
+          [11, -8, -13],
+          [11, 8, -13],
+          [-11, 8, -13],
+          [-11, -8, 15],
+          [11, -8, 15],
+          [11, 8, 15],
+          [-11, 8, 15]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [-11, -8, -8],
+              [11, -8, -8],
+              [11, 8, -8],
+              [-11, 8, -8]
+            ],
+            "closed": true
+          },
+          {
+            "normal": null,
+            "points": [
+              [-11, -8, 10],
+              [11, -8, 10],
+              [11, 8, 10],
+              [-11, 8, 10]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "qship_merchant_1_mesh"
+      },
+      {
+        "name": "Bridge",
+        "vertices": [
+          [-7, -6, 15],
+          [7, -6, 15],
+          [9, -4, 15],
+          [9, 4, 15],
+          [7, 6, 15],
+          [-7, 6, 15],
+          [-9, 4, 15],
+          [-9, -4, 15],
+          [-7, -6, 22],
+          [7, -6, 22],
+          [9, -4, 22],
+          [9, 4, 22],
+          [7, 6, 22],
+          [-7, 6, 22],
+          [-9, 4, 22],
+          [-9, -4, 22]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-7, -2, 22],
+              [7, -2, 22],
+              [7, 2, 22],
+              [-7, 2, 22]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "qship_merchant_2_mesh"
+      },
+      {
+        "name": "Dorsal pod",
+        "vertices": [
+          [-4, 8, -6],
+          [4, 8, -6],
+          [5, 9, -6],
+          [5, 11, -6],
+          [4, 12, -6],
+          [-4, 12, -6],
+          [-5, 11, -6],
+          [-5, 9, -6],
+          [-4, 8, 8],
+          [4, 8, 8],
+          [5, 9, 8],
+          [5, 11, 8],
+          [4, 12, 8],
+          [-4, 12, 8],
+          [-5, 11, 8],
+          [-5, 9, 8]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-3, 10, 8],
+              [3, 10, 8]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [-2, 11, 8],
+              [-2, 11, 14]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [2, 11, 8],
+              [2, 11, 14]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "qship_merchant_3_mesh"
+      },
+      {
+        "name": "Ventral pod",
+        "vertices": [
+          [-4, -12, -6],
+          [4, -12, -6],
+          [5, -11, -6],
+          [5, -9, -6],
+          [4, -8, -6],
+          [-4, -8, -6],
+          [-5, -9, -6],
+          [-5, -11, -6],
+          [-4, -12, 8],
+          [4, -12, 8],
+          [5, -11, 8],
+          [5, -9, 8],
+          [4, -8, 8],
+          [-4, -8, 8],
+          [-5, -9, 8],
+          [-5, -11, 8]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-3, -10, 8],
+              [3, -10, 8]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [-2, -11, 8],
+              [-2, -11, 14]
+            ],
+            "closed": false
+          },
+          {
+            "normal": null,
+            "points": [
+              [2, -11, 8],
+              [2, -11, 14]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "qship_merchant_4_mesh"
+      },
+      {
+        "name": "Drive",
+        "vertices": [
+          [-10, -10, -26],
+          [10, -10, -26],
+          [14, -6, -26],
+          [14, 6, -26],
+          [10, 10, -26],
+          [-10, 10, -26],
+          [-14, 6, -26],
+          [-14, -6, -26],
+          [-10, -10, -13],
+          [10, -10, -13],
+          [14, -6, -13],
+          [14, 6, -13],
+          [10, 10, -13],
+          [-10, 10, -13],
+          [-14, 6, -13],
+          [-14, -6, -13]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-10, -6, -26],
+              [10, -6, -26],
+              [10, 6, -26],
+              [-10, 6, -26]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "qship_merchant_5_mesh"
+      }
+    ],
+    "factions": [
+      "Illegal / Underworld"
+    ],
+    "fleet_role": "Logistics / Trade"
+  },
+  "tanker_tender": {
+    "name": "Quartermaster Fuel Tender",
+    "category": "Traders & Freighters",
+    "size_tier": "L",
+    "flight_model": "Coupled",
+    "ai_tactic": "Hold Formation",
+    "description": "Twin octagonal tanks feed a common transfer cradle. Escorted tankers deliver fuel to Core and Hegemony war fronts.",
+    "mass": 650,
+    "turn": 2,
+    "speed": 20,
+    "shields": 86,
+    "cargo": 146,
+    "slots": 7,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Bridge",
+        "vertices": [
+          [-13, -5, 15],
+          [13, -5, 15],
+          [15, -3, 15],
+          [15, 3, 15],
+          [13, 5, 15],
+          [-13, 5, 15],
+          [-15, 3, 15],
+          [-15, -3, 15],
+          [-13, -5, 24],
+          [13, -5, 24],
+          [15, -3, 24],
+          [15, 3, 24],
+          [13, 5, 24],
+          [-13, 5, 24],
+          [-15, 3, 24],
+          [-15, -3, 24]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-12, -2, 24],
+              [12, -2, 24],
+              [12, 2, 24],
+              [-12, 2, 24]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "tanker_tender_1_mesh"
+      },
+      {
+        "name": "Port tank",
+        "vertices": [
+          [-13, -8, -16],
+          [-7, -8, -16],
+          [-2, -3, -16],
+          [-2, 3, -16],
+          [-7, 8, -16],
+          [-13, 8, -16],
+          [-18, 3, -16],
+          [-18, -3, -16],
+          [-13, -8, 15],
+          [-7, -8, 15],
+          [-2, -3, 15],
+          [-2, 3, 15],
+          [-7, 8, 15],
+          [-13, 8, 15],
+          [-18, 3, 15],
+          [-18, -3, 15]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [-13, -8, 0],
+              [-7, -8, 0],
+              [-2, -3, 0],
+              [-2, 3, 0],
+              [-7, 8, 0],
+              [-13, 8, 0],
+              [-18, 3, 0],
+              [-18, -3, 0]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "tanker_tender_2_mesh"
+      },
+      {
+        "name": "Starboard tank",
+        "vertices": [
+          [7, -8, -16],
+          [13, -8, -16],
+          [18, -3, -16],
+          [18, 3, -16],
+          [13, 8, -16],
+          [7, 8, -16],
+          [2, 3, -16],
+          [2, -3, -16],
+          [7, -8, 15],
+          [13, -8, 15],
+          [18, -3, 15],
+          [18, 3, 15],
+          [13, 8, 15],
+          [7, 8, 15],
+          [2, 3, 15],
+          [2, -3, 15]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [7, -8, 0],
+              [13, -8, 0],
+              [18, -3, 0],
+              [18, 3, 0],
+              [13, 8, 0],
+              [7, 8, 0],
+              [2, 3, 0],
+              [2, -3, 0]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "tanker_tender_3_mesh"
+      },
+      {
+        "name": "Drive cradle",
+        "vertices": [
+          [-14, -6, -25],
+          [14, -6, -25],
+          [17, -3, -25],
+          [17, 3, -25],
+          [14, 6, -25],
+          [-14, 6, -25],
+          [-17, 3, -25],
+          [-17, -3, -25],
+          [-14, -6, -16],
+          [14, -6, -16],
+          [17, -3, -16],
+          [17, 3, -16],
+          [14, 6, -16],
+          [-14, 6, -16],
+          [-17, 3, -16],
+          [-17, -3, -16]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-13, -3, -25],
+              [13, -3, -25],
+              [13, 3, -25],
+              [-13, 3, -25]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "tanker_tender_4_mesh"
+      }
+    ],
+    "factions": [
+      "Federation Core",
+      "Iron Hegemony"
+    ],
+    "fleet_role": "Logistics / Trade"
+  },
+  "orbital_drydock": {
+    "name": "Frontier Orbital Drydock",
+    "category": "Stations",
+    "size_tier": "Station",
+    "flight_model": "Station",
+    "ai_tactic": "Salvage",
+    "description": "Anarchy mechanics strip surplus military hulls between fixed gantries. A small crew wheel spins behind the crossbeam.",
+    "mass": 0,
+    "turn": 0,
+    "speed": 0,
+    "shields": 98,
+    "cargo": 0,
+    "slots": 0,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Crossbeam",
+        "vertices": [
+          [-21, -4, -14],
+          [21, -4, -14],
+          [21, 4, -14],
+          [-21, 4, -14],
+          [-21, -4, -8],
+          [21, -4, -8],
+          [21, 4, -8],
+          [-21, 4, -8]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-15, -2, -14],
+              [15, -2, -14],
+              [15, 2, -14],
+              [-15, 2, -14]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "orbital_drydock_1_mesh"
+      },
+      {
+        "name": "Bearing collar",
+        "vertices": [
+          [-2, -3, -18],
+          [2, -3, -18],
+          [3, -2, -18],
+          [3, 2, -18],
+          [2, 3, -18],
+          [-2, 3, -18],
+          [-3, 2, -18],
+          [-3, -2, -18],
+          [-2, -3, -14],
+          [2, -3, -14],
+          [3, -2, -14],
+          [3, 2, -14],
+          [2, 3, -14],
+          [-2, 3, -14],
+          [-3, 2, -14],
+          [-3, -2, -14]
+        ],
+        "details": [],
+        "label": "orbital_drydock_2_mesh"
+      },
+      {
+        "name": "Crew hub",
+        "vertices": [
+          [-2, -4, -23],
+          [2, -4, -23],
+          [4, -2, -23],
+          [4, 2, -23],
+          [2, 4, -23],
+          [-2, 4, -23],
+          [-4, 2, -23],
+          [-4, -2, -23],
+          [-2, -4, -18],
+          [2, -4, -18],
+          [4, -2, -18],
+          [4, 2, -18],
+          [2, 4, -18],
+          [-2, 4, -18],
+          [-4, 2, -18],
+          [-4, -2, -18]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.4
+        },
+        "label": "orbital_drydock_3_mesh"
+      },
+      {
+        "name": "Gantry L",
+        "vertices": [
+          [-21, -4, -8],
+          [-15, -4, -8],
+          [-15, 4, -8],
+          [-21, 4, -8],
+          [-21, -4, 20],
+          [-15, -4, 20],
+          [-15, 4, 20],
+          [-21, 4, 20]
+        ],
+        "details": [
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [-15, 4, -8],
+              [-21, 4, -1],
+              [-15, 4, 6],
+              [-21, 4, 13],
+              [-15, 4, 20]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "orbital_drydock_4_mesh"
+      },
+      {
+        "name": "Gantry R",
+        "vertices": [
+          [15, -4, -8],
+          [21, -4, -8],
+          [21, 4, -8],
+          [15, 4, -8],
+          [15, -4, 20],
+          [21, -4, 20],
+          [21, 4, 20],
+          [15, 4, 20]
+        ],
+        "details": [
+          {
+            "normal": [0, 1, 0],
+            "points": [
+              [15, 4, -8],
+              [21, 4, -1],
+              [15, 4, 6],
+              [21, 4, 13],
+              [15, 4, 20]
+            ],
+            "closed": false
+          }
+        ],
+        "label": "orbital_drydock_5_mesh"
+      },
+      {
+        "name": "Crew 1",
+        "vertices": [
+          [-5, -12, -23],
+          [5, -12, -23],
+          [3, -8, -23],
+          [-3, -8, -23],
+          [-5, -12, -18],
+          [5, -12, -18],
+          [3, -8, -18],
+          [-3, -8, -18]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [0, -4, -20],
+              [0, -8, -20]
+            ],
+            "closed": false
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": 0.4
+        },
+        "label": "orbital_drydock_6_mesh"
+      },
+      {
+        "name": "Crew 2",
+        "vertices": [
+          [5, -12, -23],
+          [12, -5, -23],
+          [8, -3, -23],
+          [3, -8, -23],
+          [5, -12, -18],
+          [12, -5, -18],
+          [8, -3, -18],
+          [3, -8, -18]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.4
+        },
+        "label": "orbital_drydock_7_mesh"
+      },
+      {
+        "name": "Crew 3",
+        "vertices": [
+          [12, -5, -23],
+          [12, 5, -23],
+          [8, 3, -23],
+          [8, -3, -23],
+          [12, -5, -18],
+          [12, 5, -18],
+          [8, 3, -18],
+          [8, -3, -18]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [4, 0, -20],
+              [8, 0, -20]
+            ],
+            "closed": false
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": 0.4
+        },
+        "label": "orbital_drydock_8_mesh"
+      },
+      {
+        "name": "Crew 4",
+        "vertices": [
+          [12, 5, -23],
+          [5, 12, -23],
+          [3, 8, -23],
+          [8, 3, -23],
+          [12, 5, -18],
+          [5, 12, -18],
+          [3, 8, -18],
+          [8, 3, -18]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.4
+        },
+        "label": "orbital_drydock_9_mesh"
+      },
+      {
+        "name": "Crew 5",
+        "vertices": [
+          [5, 12, -23],
+          [-5, 12, -23],
+          [-3, 8, -23],
+          [3, 8, -23],
+          [5, 12, -18],
+          [-5, 12, -18],
+          [-3, 8, -18],
+          [3, 8, -18]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [0, 4, -20],
+              [0, 8, -20]
+            ],
+            "closed": false
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": 0.4
+        },
+        "label": "orbital_drydock_10_mesh"
+      },
+      {
+        "name": "Crew 6",
+        "vertices": [
+          [-5, 12, -23],
+          [-12, 5, -23],
+          [-8, 3, -23],
+          [-3, 8, -23],
+          [-5, 12, -18],
+          [-12, 5, -18],
+          [-8, 3, -18],
+          [-3, 8, -18]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.4
+        },
+        "label": "orbital_drydock_11_mesh"
+      },
+      {
+        "name": "Crew 7",
+        "vertices": [
+          [-12, 5, -23],
+          [-12, -5, -23],
+          [-8, -3, -23],
+          [-8, 3, -23],
+          [-12, 5, -18],
+          [-12, -5, -18],
+          [-8, -3, -18],
+          [-8, 3, -18]
+        ],
+        "details": [
+          {
+            "normal": null,
+            "points": [
+              [-4, 0, -20],
+              [-8, 0, -20]
+            ],
+            "closed": false
+          }
+        ],
+        "spin": {
+          "axis": "z",
+          "rate": 0.4
+        },
+        "label": "orbital_drydock_12_mesh"
+      },
+      {
+        "name": "Crew 8",
+        "vertices": [
+          [-12, -5, -23],
+          [-5, -12, -23],
+          [-3, -8, -23],
+          [-8, -3, -23],
+          [-12, -5, -18],
+          [-5, -12, -18],
+          [-3, -8, -18],
+          [-8, -3, -18]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.4
+        },
+        "label": "orbital_drydock_13_mesh"
+      }
+    ],
+    "factions": [
+      "Illegal / Underworld"
+    ],
+    "fleet_role": "Stations"
+  },
+  "fed_cutter": {
+    "name": "Meridian Customs Cutter",
+    "category": "Military & Pirates",
+    "size_tier": "M",
+    "flight_model": "Coupled",
+    "mass": 160,
+    "turn": 7,
+    "speed": 46,
+    "shields": 64,
+    "cargo": 6,
+    "slots": 5,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Customs bridge",
+        "vertices": [
+          [-6, -6, -14],
+          [6, -6, -14],
+          [8, -4, -14],
+          [8, 4, -14],
+          [6, 6, -14],
+          [-6, 6, -14],
+          [-8, 4, -14],
+          [-8, -4, -14],
+          [-7, -3, 23],
+          [7, -3, 23],
+          [8, -2, 23],
+          [8, 2, 23],
+          [7, 3, 23],
+          [-7, 3, 23],
+          [-8, 2, 23],
+          [-8, -2, 23]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-3, -1, 23],
+              [3, -1, 23],
+              [3, 1, 23],
+              [-3, 1, 23]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "fed_cutter_1_mesh"
+      },
+      {
+        "name": "Engine pylon",
+        "vertices": [
+          [-10, -2, -14],
+          [-8, -2, -14],
+          [-8, 2, -14],
+          [-10, 2, -14],
+          [-10, -2, -8],
+          [-8, -2, -8],
+          [-8, 2, -8],
+          [-10, 2, -8]
+        ],
+        "details": [],
+        "label": "fed_cutter_2_mesh"
+      },
+      {
+        "name": "Patrol nacelle",
+        "vertices": [
+          [-16, -4, -22],
+          [-12, -4, -22],
+          [-10, -2, -22],
+          [-10, 2, -22],
+          [-12, 4, -22],
+          [-16, 4, -22],
+          [-18, 2, -22],
+          [-18, -2, -22],
+          [-16, -4, 12],
+          [-12, -4, 12],
+          [-10, -2, 12],
+          [-10, 2, 12],
+          [-12, 4, 12],
+          [-16, 4, 12],
+          [-18, 2, 12],
+          [-18, -2, 12]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-16, -2, -22],
+              [-12, -2, -22],
+              [-12, 2, -22],
+              [-16, 2, -22]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "fed_cutter_3_mesh"
+      },
+      {
+        "name": "Engine pylon",
+        "vertices": [
+          [8, -2, -14],
+          [10, -2, -14],
+          [10, 2, -14],
+          [8, 2, -14],
+          [8, -2, -8],
+          [10, -2, -8],
+          [10, 2, -8],
+          [8, 2, -8]
+        ],
+        "details": [],
+        "label": "fed_cutter_4_mesh"
+      },
+      {
+        "name": "Patrol nacelle",
+        "vertices": [
+          [12, -4, -22],
+          [16, -4, -22],
+          [18, -2, -22],
+          [18, 2, -22],
+          [16, 4, -22],
+          [12, 4, -22],
+          [10, 2, -22],
+          [10, -2, -22],
+          [12, -4, 12],
+          [16, -4, 12],
+          [18, -2, 12],
+          [18, 2, 12],
+          [16, 4, 12],
+          [12, 4, 12],
+          [10, 2, 12],
+          [10, -2, 12]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [12, -2, -22],
+              [16, -2, -22],
+              [16, 2, -22],
+              [12, 2, -22]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "fed_cutter_5_mesh"
+      }
+    ],
+    "factions": [
+      "Federation Core"
+    ],
+    "fleet_role": "Patrol / Police",
+    "ai_tactic": "Customs Scan",
+    "description": "Matched nacelles hold the scanning array steady during customs checks. Core patrols enforce the 48-unit safe zone."
+  },
+  "syndicate_corsair": {
+    "name": "Hookwing Corsair",
+    "category": "Military & Pirates",
+    "size_tier": "M",
+    "flight_model": "Coupled",
+    "mass": 184,
+    "turn": 8,
+    "speed": 49,
+    "shields": 58,
+    "cargo": 4,
+    "slots": 5,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Privateer cell",
+        "vertices": [
+          [-3, -5, -16],
+          [3, -5, -16],
+          [5, -3, -16],
+          [5, 3, -16],
+          [3, 5, -16],
+          [-3, 5, -16],
+          [-5, 3, -16],
+          [-5, -3, -16],
+          [-4, -3, 16],
+          [4, -3, 16],
+          [5, -2, 16],
+          [5, 2, 16],
+          [4, 3, 16],
+          [-4, 3, 16],
+          [-5, 2, 16],
+          [-5, -2, 16]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-3, -1, 16],
+              [3, -1, 16],
+              [3, 1, 16],
+              [-3, 1, 16]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "syndicate_corsair_1_mesh"
+      },
+      {
+        "name": "Swept gun boom",
+        "vertices": [
+          [-11, -3, -16],
+          [-5, -3, -16],
+          [-5, 3, -16],
+          [-11, 3, -16],
+          [-22, -2, 14],
+          [-18, -2, 14],
+          [-18, 2, 14],
+          [-22, 2, 14]
+        ],
+        "details": [],
+        "label": "syndicate_corsair_2_mesh"
+      },
+      {
+        "name": "Swept gun boom",
+        "vertices": [
+          [5, -3, -16],
+          [11, -3, -16],
+          [11, 3, -16],
+          [5, 3, -16],
+          [18, -2, 22],
+          [22, -2, 22],
+          [22, 2, 22],
+          [18, 2, 22]
+        ],
+        "details": [],
+        "label": "syndicate_corsair_3_mesh"
+      },
+      {
+        "name": "Wing spar",
+        "vertices": [
+          [-10, -3, -20],
+          [10, -3, -20],
+          [11, -2, -20],
+          [11, 2, -20],
+          [10, 3, -20],
+          [-10, 3, -20],
+          [-11, 2, -20],
+          [-11, -2, -20],
+          [-10, -3, -16],
+          [10, -3, -16],
+          [11, -2, -16],
+          [11, 2, -16],
+          [10, 3, -16],
+          [-10, 3, -16],
+          [-11, 2, -16],
+          [-11, -2, -16]
+        ],
+        "details": [],
+        "label": "syndicate_corsair_4_mesh"
+      },
+      {
+        "name": "Offset magazine",
+        "vertices": [
+          [6, -4, -26],
+          [10, -4, -26],
+          [11, -3, -26],
+          [11, 3, -26],
+          [10, 4, -26],
+          [6, 4, -26],
+          [5, 3, -26],
+          [5, -3, -26],
+          [6, -4, -20],
+          [10, -4, -20],
+          [11, -3, -20],
+          [11, 3, -20],
+          [10, 4, -20],
+          [6, 4, -20],
+          [5, 3, -20],
+          [5, -3, -20]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [6, -2, -26],
+              [10, -2, -26],
+              [10, 2, -26],
+              [6, 2, -26]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "syndicate_corsair_5_mesh"
+      }
+    ],
+    "factions": [
+      "Rim Syndicate"
+    ],
+    "fleet_role": "Convoy Escort",
+    "ai_tactic": "Flanking Pass",
+    "description": "Privateers guard the exposed flank of mining convoys. A long starboard lance and a short port boom sweep ahead of the pilot."
+  },
+  "guild_superhauler": {
+    "name": "Caravan Superhauler",
+    "category": "Traders & Freighters",
+    "size_tier": "XL",
+    "flight_model": "Coupled",
+    "mass": 1100,
+    "turn": 2,
+    "speed": 17,
+    "shields": 150,
+    "cargo": 240,
+    "slots": 8,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Freight spine",
+        "vertices": [
+          [-4, -6, -26],
+          [4, -6, -26],
+          [6, -4, -26],
+          [6, 4, -26],
+          [4, 6, -26],
+          [-4, 6, -26],
+          [-6, 4, -26],
+          [-6, -4, -26],
+          [-4, -6, 28],
+          [4, -6, 28],
+          [6, -4, 28],
+          [6, 4, 28],
+          [4, 6, 28],
+          [-4, 6, 28],
+          [-6, 4, 28],
+          [-6, -4, 28]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-4, -2, 28],
+              [4, -2, 28],
+              [4, 2, 28],
+              [-4, 2, 28]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "guild_superhauler_1_mesh"
+      },
+      {
+        "name": "Defense blister",
+        "vertices": [
+          [-3, 6, -26],
+          [3, 6, -26],
+          [5, 8, -26],
+          [5, 10, -26],
+          [3, 12, -26],
+          [-3, 12, -26],
+          [-5, 10, -26],
+          [-5, 8, -26],
+          [-3, 6, -14],
+          [3, 6, -14],
+          [4, 7, -14],
+          [4, 9, -14],
+          [3, 10, -14],
+          [-3, 10, -14],
+          [-4, 9, -14],
+          [-4, 7, -14]
+        ],
+        "details": [],
+        "label": "guild_superhauler_2_mesh"
+      },
+      {
+        "name": "Armored container 1",
+        "vertices": [
+          [-21, -8, -19],
+          [-9, -8, -19],
+          [-6, -5, -19],
+          [-6, 5, -19],
+          [-9, 8, -19],
+          [-21, 8, -19],
+          [-24, 5, -19],
+          [-24, -5, -19],
+          [-21, -8, -7],
+          [-9, -8, -7],
+          [-6, -5, -7],
+          [-6, 5, -7],
+          [-9, 8, -7],
+          [-21, 8, -7],
+          [-24, 5, -7],
+          [-24, -5, -7]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-20, -4, -7],
+              [-10, -4, -7],
+              [-10, 4, -7],
+              [-20, 4, -7]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "guild_superhauler_3_mesh"
+      },
+      {
+        "name": "Armored container 2",
+        "vertices": [
+          [-21, -8, -6],
+          [-9, -8, -6],
+          [-6, -5, -6],
+          [-6, 5, -6],
+          [-9, 8, -6],
+          [-21, 8, -6],
+          [-24, 5, -6],
+          [-24, -5, -6],
+          [-21, -8, 6],
+          [-9, -8, 6],
+          [-6, -5, 6],
+          [-6, 5, 6],
+          [-9, 8, 6],
+          [-21, 8, 6],
+          [-24, 5, 6],
+          [-24, -5, 6]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-20, -4, 6],
+              [-10, -4, 6],
+              [-10, 4, 6],
+              [-20, 4, 6]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "guild_superhauler_4_mesh"
+      },
+      {
+        "name": "Armored container 3",
+        "vertices": [
+          [-21, -8, 7],
+          [-9, -8, 7],
+          [-6, -5, 7],
+          [-6, 5, 7],
+          [-9, 8, 7],
+          [-21, 8, 7],
+          [-24, 5, 7],
+          [-24, -5, 7],
+          [-21, -8, 19],
+          [-9, -8, 19],
+          [-6, -5, 19],
+          [-6, 5, 19],
+          [-9, 8, 19],
+          [-21, 8, 19],
+          [-24, 5, 19],
+          [-24, -5, 19]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-20, -4, 19],
+              [-10, -4, 19],
+              [-10, 4, 19],
+              [-20, 4, 19]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "guild_superhauler_5_mesh"
+      },
+      {
+        "name": "Armored container 1",
+        "vertices": [
+          [9, -8, -19],
+          [21, -8, -19],
+          [24, -5, -19],
+          [24, 5, -19],
+          [21, 8, -19],
+          [9, 8, -19],
+          [6, 5, -19],
+          [6, -5, -19],
+          [9, -8, -7],
+          [21, -8, -7],
+          [24, -5, -7],
+          [24, 5, -7],
+          [21, 8, -7],
+          [9, 8, -7],
+          [6, 5, -7],
+          [6, -5, -7]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [10, -4, -7],
+              [20, -4, -7],
+              [20, 4, -7],
+              [10, 4, -7]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "guild_superhauler_6_mesh"
+      },
+      {
+        "name": "Armored container 2",
+        "vertices": [
+          [9, -8, -6],
+          [21, -8, -6],
+          [24, -5, -6],
+          [24, 5, -6],
+          [21, 8, -6],
+          [9, 8, -6],
+          [6, 5, -6],
+          [6, -5, -6],
+          [9, -8, 6],
+          [21, -8, 6],
+          [24, -5, 6],
+          [24, 5, 6],
+          [21, 8, 6],
+          [9, 8, 6],
+          [6, 5, 6],
+          [6, -5, 6]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [10, -4, 6],
+              [20, -4, 6],
+              [20, 4, 6],
+              [10, 4, 6]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "guild_superhauler_7_mesh"
+      },
+      {
+        "name": "Armored container 3",
+        "vertices": [
+          [9, -8, 7],
+          [21, -8, 7],
+          [24, -5, 7],
+          [24, 5, 7],
+          [21, 8, 7],
+          [9, 8, 7],
+          [6, 5, 7],
+          [6, -5, 7],
+          [9, -8, 19],
+          [21, -8, 19],
+          [24, -5, 19],
+          [24, 5, 19],
+          [21, 8, 19],
+          [9, 8, 19],
+          [6, 5, 19],
+          [6, -5, 19]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [10, -4, 19],
+              [20, -4, 19],
+              [20, 4, 19],
+              [10, 4, 19]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "guild_superhauler_8_mesh"
+      }
+    ],
+    "factions": [
+      "Free Traders Guild"
+    ],
+    "fleet_role": "Logistics / Trade",
+    "ai_tactic": "Defensive Broadside",
+    "description": "Six armored containers lock to a central freight spine. A dorsal defense blister protects both cargo banks on short Guild crossings."
+  },
+  "hegemony_dropship": {
+    "name": "Anvil Assault Tender",
+    "category": "Military & Pirates",
+    "size_tier": "L",
+    "flight_model": "Coupled",
+    "mass": 460,
+    "turn": 3,
+    "speed": 27,
+    "shields": 124,
+    "cargo": 48,
+    "slots": 6,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Troop bay",
+        "vertices": [
+          [-10, -8, -19],
+          [10, -8, -19],
+          [12, -6, -19],
+          [12, 6, -19],
+          [10, 8, -19],
+          [-10, 8, -19],
+          [-12, 6, -19],
+          [-12, -6, -19],
+          [-10, -8, 14],
+          [10, -8, 14],
+          [12, -6, 14],
+          [12, 6, 14],
+          [10, 8, 14],
+          [-10, 8, 14],
+          [-12, 6, 14],
+          [-12, -6, 14]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-8, -5, 14],
+              [8, -5, 14],
+              [8, 5, 14],
+              [-8, 5, 14]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "hegemony_dropship_1_mesh"
+      },
+      {
+        "name": "Drop ramp",
+        "vertices": [
+          [-10, -7, 14],
+          [10, -7, 14],
+          [10, 5, 14],
+          [-10, 5, 14],
+          [-10, -7, 21],
+          [10, -7, 21],
+          [10, 1, 21],
+          [-10, 1, 21]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-8, -6, 21],
+              [8, -6, 21],
+              [8, 0, 21],
+              [-8, 0, 21]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "hegemony_dropship_2_mesh"
+      },
+      {
+        "name": "Ordnance locker",
+        "vertices": [
+          [-19, -7, -22],
+          [-13, -7, -22],
+          [-12, -6, -22],
+          [-12, 6, -22],
+          [-13, 7, -22],
+          [-19, 7, -22],
+          [-20, 6, -22],
+          [-20, -6, -22],
+          [-19, -7, 17],
+          [-13, -7, 17],
+          [-12, -6, 17],
+          [-12, 6, 17],
+          [-13, 7, 17],
+          [-19, 7, 17],
+          [-20, 6, 17],
+          [-20, -6, 17]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-18, -5, 17],
+              [-14, -5, 17],
+              [-14, 5, 17],
+              [-18, 5, 17]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "hegemony_dropship_3_mesh"
+      },
+      {
+        "name": "Landing skid",
+        "vertices": [
+          [-12, -12, -16],
+          [-6, -12, -16],
+          [-6, -8, -16],
+          [-12, -8, -16],
+          [-12, -12, 13],
+          [-6, -12, 13],
+          [-6, -8, 13],
+          [-12, -8, 13]
+        ],
+        "details": [],
+        "label": "hegemony_dropship_4_mesh"
+      },
+      {
+        "name": "Ordnance locker",
+        "vertices": [
+          [13, -7, -22],
+          [19, -7, -22],
+          [20, -6, -22],
+          [20, 6, -22],
+          [19, 7, -22],
+          [13, 7, -22],
+          [12, 6, -22],
+          [12, -6, -22],
+          [13, -7, 17],
+          [19, -7, 17],
+          [20, -6, 17],
+          [20, 6, 17],
+          [19, 7, 17],
+          [13, 7, 17],
+          [12, 6, 17],
+          [12, -6, 17]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [14, -5, 17],
+              [18, -5, 17],
+              [18, 5, 17],
+              [14, 5, 17]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "hegemony_dropship_5_mesh"
+      },
+      {
+        "name": "Landing skid",
+        "vertices": [
+          [6, -12, -16],
+          [12, -12, -16],
+          [12, -8, -16],
+          [6, -8, -16],
+          [6, -12, 13],
+          [12, -12, 13],
+          [12, -8, 13],
+          [6, -8, 13]
+        ],
+        "details": [],
+        "label": "hegemony_dropship_6_mesh"
+      }
+    ],
+    "factions": [
+      "Iron Hegemony"
+    ],
+    "fleet_role": "Assault / Bomber",
+    "ai_tactic": "Combat Drop",
+    "description": "Slab armor encloses a troop ramp between ordnance lockers. The tender resupplies blockade wings and lands occupation forces.",
+    "roles_by_faction": {
+      "Iron Hegemony": [
+        "Assault / Bomber",
+        "Logistics / Trade"
+      ]
+    }
+  },
+  "insurgent_gunshuttle": {
+    "name": "Insurgent Gunshuttle",
+    "category": "Military & Pirates",
+    "size_tier": "M",
+    "flight_model": "Coupled",
+    "mass": 132,
+    "turn": 5,
+    "speed": 36,
+    "shields": 34,
+    "cargo": 2,
+    "slots": 3,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Civilian cabin",
+        "vertices": [
+          [-5, -6, -16],
+          [5, -6, -16],
+          [7, -4, -16],
+          [7, 4, -16],
+          [5, 6, -16],
+          [-5, 6, -16],
+          [-7, 4, -16],
+          [-7, -4, -16],
+          [-5, -4, 12],
+          [5, -4, 12],
+          [7, -2, 12],
+          [7, 2, 12],
+          [5, 4, 12],
+          [-5, 4, 12],
+          [-7, 2, 12],
+          [-7, -2, 12]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-5, -2, 12],
+              [5, -2, 12],
+              [5, 2, 12],
+              [-5, 2, 12]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "insurgent_gunshuttle_1_mesh"
+      },
+      {
+        "name": "Retrofit clamp",
+        "vertices": [
+          [-9, -2, -11],
+          [-7, -2, -11],
+          [-7, 2, -11],
+          [-9, 2, -11],
+          [-9, -2, 5],
+          [-7, -2, 5],
+          [-7, 2, 5],
+          [-9, 2, 5]
+        ],
+        "details": [],
+        "label": "insurgent_gunshuttle_2_mesh"
+      },
+      {
+        "name": "External launcher",
+        "vertices": [
+          [-18, -6, -9],
+          [-12, -6, -9],
+          [-9, -3, -9],
+          [-9, 3, -9],
+          [-12, 6, -9],
+          [-18, 6, -9],
+          [-21, 3, -9],
+          [-21, -3, -9],
+          [-18, -6, 23],
+          [-12, -6, 23],
+          [-9, -3, 23],
+          [-9, 3, 23],
+          [-12, 6, 23],
+          [-18, 6, 23],
+          [-21, 3, 23],
+          [-21, -3, 23]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-17, -3, 23],
+              [-13, -3, 23],
+              [-13, -1, 23],
+              [-17, -1, 23]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-17, 1, 23],
+              [-13, 1, 23],
+              [-13, 3, 23],
+              [-17, 3, 23]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "insurgent_gunshuttle_3_mesh"
+      },
+      {
+        "name": "Retrofit clamp",
+        "vertices": [
+          [7, -2, -11],
+          [9, -2, -11],
+          [9, 2, -11],
+          [7, 2, -11],
+          [7, -2, 5],
+          [9, -2, 5],
+          [9, 2, 5],
+          [7, 2, 5]
+        ],
+        "details": [],
+        "label": "insurgent_gunshuttle_4_mesh"
+      },
+      {
+        "name": "External launcher",
+        "vertices": [
+          [12, -6, -9],
+          [18, -6, -9],
+          [21, -3, -9],
+          [21, 3, -9],
+          [18, 6, -9],
+          [12, 6, -9],
+          [9, 3, -9],
+          [9, -3, -9],
+          [12, -6, 23],
+          [18, -6, 23],
+          [21, -3, 23],
+          [21, 3, 23],
+          [18, 6, 23],
+          [12, 6, 23],
+          [9, 3, 23],
+          [9, -3, 23]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [13, -3, 23],
+              [17, -3, 23],
+              [17, -1, 23],
+              [13, -1, 23]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [13, 1, 23],
+              [17, 1, 23],
+              [17, 3, 23],
+              [13, 3, 23]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "insurgent_gunshuttle_5_mesh"
+      }
+    ],
+    "factions": [
+      "Illegal / Underworld"
+    ],
+    "fleet_role": "Assault / Bomber",
+    "ai_tactic": "Convoy Ambush",
+    "description": "Insurgents clamp oversized launchers to a civilian shuttle. In recently captured or high-unrest systems they ambush occupation patrols and supply barges."
+  },
+  "cartel_carrier": {
+    "name": "The Hijacked Centrifuge",
+    "category": "Rotating Warships",
+    "size_tier": "XL",
+    "flight_model": "Capital",
+    "mass": 940,
+    "turn": 2,
+    "speed": 21,
+    "shields": 198,
+    "cargo": 94,
+    "slots": 8,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Command cone",
+        "vertices": [
+          [-5, -7, 8],
+          [5, -7, 8],
+          [8, -4, 8],
+          [8, 4, 8],
+          [5, 7, 8],
+          [-5, 7, 8],
+          [-8, 4, 8],
+          [-8, -4, 8],
+          [-3, -3, 27],
+          [3, -3, 27],
+          [4, -2, 27],
+          [4, 2, 27],
+          [3, 3, 27],
+          [-3, 3, 27],
+          [-4, 2, 27],
+          [-4, -2, 27]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-2, -1, 27],
+              [2, -1, 27],
+              [2, 1, 27],
+              [-2, 1, 27]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "cartel_carrier_1_mesh"
+      },
+      {
+        "name": "Drive block",
+        "vertices": [
+          [-14, -5, -24],
+          [14, -5, -24],
+          [16, -3, -24],
+          [16, 3, -24],
+          [14, 5, -24],
+          [-14, 5, -24],
+          [-16, 3, -24],
+          [-16, -3, -24],
+          [-14, -5, -14],
+          [14, -5, -14],
+          [16, -3, -14],
+          [16, 3, -14],
+          [14, 5, -14],
+          [-14, 5, -14],
+          [-16, 3, -14],
+          [-16, -3, -14]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-13, -3, -24],
+              [-1, -3, -24],
+              [-1, 3, -24],
+              [-13, 3, -24]
+            ],
+            "closed": true
+          },
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [1, -3, -24],
+              [13, -3, -24],
+              [13, 3, -24],
+              [1, 3, -24]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "cartel_carrier_2_mesh"
+      },
+      {
+        "name": "Fore collar",
+        "vertices": [
+          [-2, -3, 5],
+          [2, -3, 5],
+          [3, -2, 5],
+          [3, 2, 5],
+          [2, 3, 5],
+          [-2, 3, 5],
+          [-3, 2, 5],
+          [-3, -2, 5],
+          [-2, -3, 8],
+          [2, -3, 8],
+          [3, -2, 8],
+          [3, 2, 8],
+          [2, 3, 8],
+          [-2, 3, 8],
+          [-3, 2, 8],
+          [-3, -2, 8]
+        ],
+        "details": [],
+        "label": "cartel_carrier_3_mesh"
+      },
+      {
+        "name": "Aft collar",
+        "vertices": [
+          [-2, -3, -14],
+          [2, -3, -14],
+          [3, -2, -14],
+          [3, 2, -14],
+          [2, 3, -14],
+          [-2, 3, -14],
+          [-3, 2, -14],
+          [-3, -2, -14],
+          [-2, -3, -5],
+          [2, -3, -5],
+          [3, -2, -5],
+          [3, 2, -5],
+          [2, 3, -5],
+          [-2, 3, -5],
+          [-3, 2, -5],
+          [-3, -2, -5]
+        ],
+        "details": [],
+        "label": "cartel_carrier_4_mesh"
+      },
+      {
+        "name": "Seized habitat drum",
+        "vertices": [
+          [-7, -17, -5],
+          [7, -17, -5],
+          [17, -7, -5],
+          [17, 7, -5],
+          [7, 17, -5],
+          [-7, 17, -5],
+          [-17, 7, -5],
+          [-17, -7, -5],
+          [-7, -17, 5],
+          [7, -17, 5],
+          [17, -7, 5],
+          [17, 7, 5],
+          [7, 17, 5],
+          [-7, 17, 5],
+          [-17, 7, 5],
+          [-17, -7, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": -1.1
+        },
+        "label": "cartel_carrier_5_mesh"
+      },
+      {
+        "name": "Welded vault",
+        "vertices": [
+          [-14, -5, -14],
+          [-8, -5, -14],
+          [-6, -3, -14],
+          [-6, 3, -14],
+          [-8, 5, -14],
+          [-14, 5, -14],
+          [-16, 3, -14],
+          [-16, -3, -14],
+          [-14, -5, -6],
+          [-8, -5, -6],
+          [-6, -3, -6],
+          [-6, 3, -6],
+          [-8, 5, -6],
+          [-14, 5, -6],
+          [-16, 3, -6],
+          [-16, -3, -6]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-14, -3, -6],
+              [-8, -3, -6],
+              [-8, 3, -6],
+              [-14, 3, -6]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "cartel_carrier_6_mesh"
+      },
+      {
+        "name": "Contraband locker",
+        "vertices": [
+          [7, -3, -14],
+          [13, -3, -14],
+          [14, -2, -14],
+          [14, 2, -14],
+          [13, 3, -14],
+          [7, 3, -14],
+          [6, 2, -14],
+          [6, -2, -14],
+          [7, -3, -8],
+          [13, -3, -8],
+          [14, -2, -8],
+          [14, 2, -8],
+          [13, 3, -8],
+          [7, 3, -8],
+          [6, 2, -8],
+          [6, -2, -8]
+        ],
+        "details": [],
+        "label": "cartel_carrier_7_mesh"
+      },
+      {
+        "name": "Launch rack",
+        "vertices": [
+          [-7, 5, -23],
+          [7, 5, -23],
+          [8, 6, -23],
+          [8, 12, -23],
+          [7, 13, -23],
+          [-7, 13, -23],
+          [-8, 12, -23],
+          [-8, 6, -23],
+          [-7, 5, -15],
+          [7, 5, -15],
+          [8, 6, -15],
+          [8, 12, -15],
+          [7, 13, -15],
+          [-7, 13, -15],
+          [-8, 12, -15],
+          [-8, 6, -15]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-6, 7, -15],
+              [6, 7, -15],
+              [6, 11, -15],
+              [-6, 11, -15]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "cartel_carrier_8_mesh"
+      }
+    ],
+    "factions": [
+      "Illegal / Underworld"
+    ],
+    "fleet_role": "Carrier / Capital",
+    "ai_tactic": "Boss / Fighter Waves",
+    "description": "A cartel welded illicit vaults to a retired Leonov and enclosed its spinning quarters in armor. Clear the stolen Vipers and Razorbacks to strike the fixed command cone."
+  },
+  "syndicate_stealth": {
+    "name": "Needle Recon Runner",
+    "category": "Military & Pirates",
+    "size_tier": "S",
+    "flight_model": "Coupled",
+    "mass": 38,
+    "turn": 10,
+    "speed": 74,
+    "shields": 14,
+    "cargo": 1,
+    "slots": 2,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Recon dart",
+        "vertices": [
+          [-6, -3, -21],
+          [6, -3, -21],
+          [7, -2, -21],
+          [7, 2, -21],
+          [6, 3, -21],
+          [-6, 3, -21],
+          [-7, 2, -21],
+          [-7, -2, -21],
+          [-1, -2, 30],
+          [1, -2, 30],
+          [1, 2, 30],
+          [-1, 2, 30]
+        ],
+        "details": [],
+        "label": "syndicate_stealth_1_mesh"
+      },
+      {
+        "name": "Knife vane",
+        "vertices": [
+          [-19, -1, -21],
+          [-7, -1, -21],
+          [-7, 1, -21],
+          [-19, 1, -21],
+          [-5, -1, 13],
+          [-3, -1, 13],
+          [-3, 1, 13],
+          [-5, 1, 13]
+        ],
+        "details": [],
+        "label": "syndicate_stealth_2_mesh"
+      },
+      {
+        "name": "Knife vane",
+        "vertices": [
+          [7, -1, -21],
+          [19, -1, -21],
+          [19, 1, -21],
+          [7, 1, -21],
+          [3, -1, 13],
+          [5, -1, 13],
+          [5, 1, 13],
+          [3, 1, 13]
+        ],
+        "details": [],
+        "label": "syndicate_stealth_3_mesh"
+      }
+    ],
+    "factions": [
+      "Rim Syndicate"
+    ],
+    "fleet_role": "Stealth / Hunter",
+    "ai_tactic": "Slip Blockade",
+    "description": "Thin vanes fold toward the needle bow. Rim scouts coast past Hegemony pickets in zero-G before transmitting a clear route."
+  },
+  "guild_trading_post": {
+    "name": "Octant Trading Post",
+    "category": "Stations",
+    "size_tier": "Station",
+    "flight_model": "Station",
+    "mass": 0,
+    "turn": 0,
+    "speed": 0,
+    "shields": 180,
+    "cargo": 0,
+    "slots": 0,
+    "price": 0,
+    "parts": [
+      {
+        "name": "Rotary hub",
+        "vertices": [
+          [-4, -6, -5],
+          [4, -6, -5],
+          [6, -4, -5],
+          [6, 4, -5],
+          [4, 6, -5],
+          [-4, 6, -5],
+          [-6, 4, -5],
+          [-6, -4, -5],
+          [-4, -6, 5],
+          [4, -6, 5],
+          [6, -4, 5],
+          [6, 4, 5],
+          [4, 6, 5],
+          [-4, 6, 5],
+          [-6, 4, 5],
+          [-6, -4, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.45
+        },
+        "label": "guild_trading_post_1_mesh"
+      },
+      {
+        "name": "Market sector 1",
+        "vertices": [
+          [-26, -11, -5],
+          [-11, -26, -5],
+          [-7, -18, -5],
+          [-18, -7, -5],
+          [-26, -11, 5],
+          [-11, -26, 5],
+          [-7, -18, 5],
+          [-18, -7, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.45
+        },
+        "label": "guild_trading_post_2_mesh"
+      },
+      {
+        "name": "Market sector 2",
+        "vertices": [
+          [-11, -26, -5],
+          [11, -26, -5],
+          [7, -18, -5],
+          [-7, -18, -5],
+          [-11, -26, 5],
+          [11, -26, 5],
+          [7, -18, 5],
+          [-7, -18, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.45
+        },
+        "label": "guild_trading_post_3_mesh"
+      },
+      {
+        "name": "Market sector 3",
+        "vertices": [
+          [11, -26, -5],
+          [26, -11, -5],
+          [18, -7, -5],
+          [7, -18, -5],
+          [11, -26, 5],
+          [26, -11, 5],
+          [18, -7, 5],
+          [7, -18, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.45
+        },
+        "label": "guild_trading_post_4_mesh"
+      },
+      {
+        "name": "Market sector 4",
+        "vertices": [
+          [26, -11, -5],
+          [26, 11, -5],
+          [18, 7, -5],
+          [18, -7, -5],
+          [26, -11, 5],
+          [26, 11, 5],
+          [18, 7, 5],
+          [18, -7, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.45
+        },
+        "label": "guild_trading_post_5_mesh"
+      },
+      {
+        "name": "Market sector 5",
+        "vertices": [
+          [26, 11, -5],
+          [11, 26, -5],
+          [7, 18, -5],
+          [18, 7, -5],
+          [26, 11, 5],
+          [11, 26, 5],
+          [7, 18, 5],
+          [18, 7, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.45
+        },
+        "label": "guild_trading_post_6_mesh"
+      },
+      {
+        "name": "Market sector 6",
+        "vertices": [
+          [11, 26, -5],
+          [-11, 26, -5],
+          [-7, 18, -5],
+          [7, 18, -5],
+          [11, 26, 5],
+          [-11, 26, 5],
+          [-7, 18, 5],
+          [7, 18, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.45
+        },
+        "label": "guild_trading_post_7_mesh"
+      },
+      {
+        "name": "Market sector 7",
+        "vertices": [
+          [-11, 26, -5],
+          [-26, 11, -5],
+          [-18, 7, -5],
+          [-7, 18, -5],
+          [-11, 26, 5],
+          [-26, 11, 5],
+          [-18, 7, 5],
+          [-7, 18, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.45
+        },
+        "label": "guild_trading_post_8_mesh"
+      },
+      {
+        "name": "Market sector 8",
+        "vertices": [
+          [-26, 11, -5],
+          [-26, -11, -5],
+          [-18, -7, -5],
+          [-18, 7, -5],
+          [-26, 11, 5],
+          [-26, -11, 5],
+          [-18, -7, 5],
+          [-18, 7, 5]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.45
+        },
+        "label": "guild_trading_post_9_mesh"
+      },
+      {
+        "name": "Radial lift",
+        "vertices": [
+          [-18, -2, -3],
+          [-6, -2, -3],
+          [-6, 2, -3],
+          [-18, 2, -3],
+          [-18, -2, 3],
+          [-6, -2, 3],
+          [-6, 2, 3],
+          [-18, 2, 3]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.45
+        },
+        "label": "guild_trading_post_10_mesh"
+      },
+      {
+        "name": "Radial lift",
+        "vertices": [
+          [-2, -18, -3],
+          [2, -18, -3],
+          [2, -6, -3],
+          [-2, -6, -3],
+          [-2, -18, 3],
+          [2, -18, 3],
+          [2, -6, 3],
+          [-2, -6, 3]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.45
+        },
+        "label": "guild_trading_post_11_mesh"
+      },
+      {
+        "name": "Radial lift",
+        "vertices": [
+          [6, -2, -3],
+          [18, -2, -3],
+          [18, 2, -3],
+          [6, 2, -3],
+          [6, -2, 3],
+          [18, -2, 3],
+          [18, 2, 3],
+          [6, 2, 3]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.45
+        },
+        "label": "guild_trading_post_12_mesh"
+      },
+      {
+        "name": "Radial lift",
+        "vertices": [
+          [-2, 6, -3],
+          [2, 6, -3],
+          [2, 18, -3],
+          [-2, 18, -3],
+          [-2, 6, 3],
+          [2, 6, 3],
+          [2, 18, 3],
+          [-2, 18, 3]
+        ],
+        "details": [],
+        "spin": {
+          "axis": "z",
+          "rate": 0.45
+        },
+        "label": "guild_trading_post_13_mesh"
+      },
+      {
+        "name": "Fore bearing collar",
+        "vertices": [
+          [-2, -4, 5],
+          [2, -4, 5],
+          [4, -2, 5],
+          [4, 2, 5],
+          [2, 4, 5],
+          [-2, 4, 5],
+          [-4, 2, 5],
+          [-4, -2, 5],
+          [-2, -4, 10],
+          [2, -4, 10],
+          [4, -2, 10],
+          [4, 2, 10],
+          [2, 4, 10],
+          [-2, 4, 10],
+          [-4, 2, 10],
+          [-4, -2, 10]
+        ],
+        "details": [],
+        "label": "guild_trading_post_14_mesh"
+      },
+      {
+        "name": "Fore freight dock",
+        "vertices": [
+          [-9, -7, 10],
+          [9, -7, 10],
+          [12, -4, 10],
+          [12, 4, 10],
+          [9, 7, 10],
+          [-9, 7, 10],
+          [-12, 4, 10],
+          [-12, -4, 10],
+          [-9, -7, 23],
+          [9, -7, 23],
+          [12, -4, 23],
+          [12, 4, 23],
+          [9, 7, 23],
+          [-9, 7, 23],
+          [-12, 4, 23],
+          [-12, -4, 23]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, 1],
+            "points": [
+              [-9, -3, 23],
+              [9, -3, 23],
+              [9, 3, 23],
+              [-9, 3, 23]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "guild_trading_post_15_mesh"
+      },
+      {
+        "name": "Aft bearing collar",
+        "vertices": [
+          [-2, -4, -10],
+          [2, -4, -10],
+          [4, -2, -10],
+          [4, 2, -10],
+          [2, 4, -10],
+          [-2, 4, -10],
+          [-4, 2, -10],
+          [-4, -2, -10],
+          [-2, -4, -5],
+          [2, -4, -5],
+          [4, -2, -5],
+          [4, 2, -5],
+          [2, 4, -5],
+          [-2, 4, -5],
+          [-4, 2, -5],
+          [-4, -2, -5]
+        ],
+        "details": [],
+        "label": "guild_trading_post_16_mesh"
+      },
+      {
+        "name": "Aft freight dock",
+        "vertices": [
+          [-9, -7, -23],
+          [9, -7, -23],
+          [12, -4, -23],
+          [12, 4, -23],
+          [9, 7, -23],
+          [-9, 7, -23],
+          [-12, 4, -23],
+          [-12, -4, -23],
+          [-9, -7, -10],
+          [9, -7, -10],
+          [12, -4, -10],
+          [12, 4, -10],
+          [9, 7, -10],
+          [-9, 7, -10],
+          [-12, 4, -10],
+          [-12, -4, -10]
+        ],
+        "details": [
+          {
+            "normal": [0, 0, -1],
+            "points": [
+              [-9, -3, -23],
+              [9, -3, -23],
+              [9, 3, -23],
+              [-9, 3, -23]
+            ],
+            "closed": true
+          }
+        ],
+        "label": "guild_trading_post_17_mesh"
+      }
+    ],
+    "factions": [
+      "Free Traders Guild"
+    ],
+    "fleet_role": "Stations",
+    "ai_tactic": "Axial Docking",
+    "description": "Eight exchange halls spin for gravity. Four lifts connect them to the hub, while freighters unload at fixed axial docks beyond the bearings."
+  }
+}
+</script>
+<script>
+const get = id => document.getElementById(id);
+const control = id => get(id).checked;
+const subtract = (a, b) => a.map((value, i) => value - b[i]);
+const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+const cross = ([x, y, z], [u, v, w]) => [y * w - z * v, z * u - x * w, x * v - y * u];
+const mirrored = ([x, y, z]) => [-x, y, z];
+const samePoint = (a, b) => a.every((value, i) => value === b[i]);
+const withinCoordinateBudget = value => Number.isInteger(value) && Math.abs(value) <= 30;
+const roundSymmetric = value => Math.sign(value) * Math.round(Math.abs(value));
+
+function gcd(a, b) {
+  while (b) [a, b] = [b, a % b];
+  return a;
+}
+
+function* triples(values) {
+  for (let i = 0; i < values.length - 2; i++)
+    for (let j = i + 1; j < values.length - 1; j++)
+      for (let k = j + 1; k < values.length; k++)
+        yield [values[i], values[j], values[k]];
+}
+
+function convexMesh(vertices) {
+  // Each coplanar polygon gets one exact primitive support plane.
+  const unique = new Map();
+  const issues = [];
+  for (const [a, b, c] of triples(vertices)) {
+    let n = cross(subtract(b, a), subtract(c, a));
+    const divisor = n.reduce((d, value) => gcd(d, Math.abs(value)), 0);
+    if (!divisor) continue;
+    n = n.map(value => value / divisor);
+    let d = dot(n, a);
+    const offsets = vertices.map(vertex => dot(n, vertex) - d);
+    const low = Math.min(...offsets), high = Math.max(...offsets);
+    if (low >= 0 && high > 0) {
+      n = n.map(value => -value);
+      d = -d;
+    } else if (!(low < 0 && high <= 0)) {
+      continue;
+    }
+    unique.set([...n, d].join(","), {n, d});
+  }
+  const planes = [...unique.values()].sort((a, b) =>
+    a.n[0] - b.n[0] || a.n[1] - b.n[1] || a.n[2] - b.n[2] || a.d - b.d);
+  const incidence = vertices.map(vertex => planes.flatMap(({n, d}, face) => dot(n, vertex) === d ? [face] : []));
+  const edges = [];
+  incidence.forEach((faces, i) => {
+    for (let j = i + 1; j < vertices.length; j++) {
+      if (samePoint(vertices[i], vertices[j])) continue;
+      const adjacent = faces.filter(face => incidence[j].includes(face));
+      if (adjacent.length === 2) edges.push([i, j, ...adjacent]);
+    }
+  });
+  const radius = Math.sqrt(vertices.reduce((largest, v) => Math.max(largest, dot(v, v)), 0));
+  const euler = vertices.length - edges.length + planes.length;
+  if (vertices.length > 16) issues.push("Vertex budget >16");
+  if (planes.length > 16) issues.push("Face budget >16");
+  if (radius > 32) issues.push("Radius >32");
+  if (new Set(vertices.map(v => v.join(","))).size !== vertices.length) issues.push("Duplicate vertices");
+  if (planes.length < 4) issues.push("A 3D hull requires four or more noncoplanar points");
+  else {
+    // At a hull corner its incident plane normals span all three dimensions.
+    const interior = incidence.flatMap((faces, i) =>
+      [...triples(faces.map(face => planes[face].n))].some(([a,b,c]) => dot(cross(a,b),c)) ? [] : [i]);
+    if (interior.length) issues.push("Non-corner vertices " + interior.join(", "));
+    if (euler !== 2) issues.push("Euler check failed");
+  }
+  if (planes.some(({n}) => n.some(value => Math.abs(value) > 127))) issues.push("Exact normal outside ±127");
+  if (planes.some(({d}) => d < -32768 || d > 32767)) issues.push("Plane distance outside signed 16-bit range");
+  return {planes, edges, radius, euler, issues};
+}
+
+function meshWithDetails(ship) {
+  const mesh = convexMesh(ship.vertices);
+  const vertices = [...ship.vertices];
+  const details = [];
+  const issue = message => mesh.issues.push(message);
+  const paths = ship.details ?? [];
+  const validPoint = point => Array.isArray(point) && point.length === 3 &&
+    point.every(Number.isInteger) && dot(point, point) <= 32**2;
+  if (!Array.isArray(paths)) issue("Details must be an array of paths");
+  for (const path of Array.isArray(paths) ? paths : []) {
+    if (!path || typeof path.closed !== "boolean" || !Array.isArray(path.points) ||
+        path.points.length < (path.closed ? 3 : 2) || !path.points.every(validPoint)) {
+      issue("Invalid detail path");
+      continue;
+    }
+    const face = path.normal === null ? 255 :
+      mesh.planes.findIndex(({n}) => Array.isArray(path.normal) && samePoint(n, path.normal));
+    if (face < 0) {
+      issue("Detail face is missing from the hull");
+      continue;
+    }
+    const corners = path.points.map(point => {
+      if (face !== 255 && mesh.planes.some(({n, d}, i) => {
+        const distance = dot(n, point) - d;
+        return (i === face ? Math.abs(distance) : distance) > Math.hypot(...n);
+      })) issue("Detail point lies outside its face");
+      const known = vertices.findIndex(vertex => samePoint(vertex, point));
+      return known === -1 ? vertices.push(point) - 1 : known;
+    });
+    for (let i = 0; i < corners.length - (path.closed ? 0 : 1); i++) {
+      const a = corners[i], b = corners[(i + 1) % corners.length];
+      if (a === b) issue("Zero-length detail edge");
+      else details.push([a, b, face]);
+    }
+  }
+  if (vertices.length > 24 || details.length > 32) issue("Detail budget exceeded");
+  return {...mesh, vertices, details};
+}
+
+function toAssembly(ship, mesh) {
+  const fcb = row => "        FCB " + row.join(",");
+  return [
+    ship.label + ":",
+    fcb([mesh.vertices.length, mesh.planes.length, mesh.edges.length]),
+    ...mesh.vertices.map(fcb),
+    ...mesh.planes.flatMap(({n, d}) => [fcb(n), "        FDB " + d]),
+    ...mesh.edges.map(([i, j, a, b]) => fcb([11 * i, 11 * j, a, b])),
+    fcb([mesh.details.length]),
+    ...mesh.details.map(([i, j, face]) => fcb([11 * i, 11 * j, face])),
+  ].join("\n") + "\n";
+}
+const catalog = JSON.parse(get("catalog").textContent);
+const fleet = Object.entries(catalog).map(([id, ship], index) => {
+  const parts = (ship.parts || [ship]).map(part => {
+    const m = meshWithDetails(part);
+    if (m.issues.length) throw Error(part.label + ": " + m.issues.join(", "));
+    const bytes = 4 + 3*m.vertices.length + 5*m.planes.length + 4*m.edges.length + 3*m.details.length;
+    return {...m, part, bytes};
+  });
+  const radius = Math.max(...parts.flatMap(m => m.vertices.map(v => Math.hypot(...v))));
+  return {id,ship,parts,index,radius,rotor:[...new Set(parts.flatMap(m=>m.part.spin?[m.part.spin.rate]:[]))].join(" / ")};
+});
+
+// Orthographic camera looks toward -Z. Each convex solid casts a hidden
+// volume bounded by its front planes and the projected silhouette edges.
+function project(m, yaw, pitch, time) {
+  const a = time * (m.part.spin?.rate || 0);
+  const c = Math.cos(a), s = Math.sin(a), cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  function rotate([x,y,z]) {
+    const u = x*c-y*s, v = x*s+y*c, w = z*cy-u*sy;
+    return [u*cy+z*sy, v*cp-w*sp, v*sp+w*cp];
+  }
+  const offset = m.part.offset || [0,0,0];
+  const shift = [c*offset[0]+s*offset[1],-s*offset[0]+c*offset[1],offset[2]];
+  const pts = m.vertices.map(v => rotate(v.map((x,i) => x+shift[i])));
+  const planes = m.planes.map(({n,d}) => [...rotate(n),d+dot(n,shift)]);
+  const front = planes.map(p => p[2] > 1e-8);
+  const volume = planes.filter((_,i) => front[i]);
+  const center = pts.slice(0,m.part.vertices.length).reduce((sum,p) =>
+    sum.map((v,i) => v+p[i]/m.part.vertices.length),[0,0]);
+  for (const [i,j,l,r] of m.edges) {
+    if (front[l] === front[r]) continue;
+    const [x,y] = pts[i], [u,v] = pts[j];
+    let nx = y-v, ny = u-x;
+    if (nx*(center[0]-x)+ny*(center[1]-y)>0) { nx=-nx; ny=-ny; }
+    if (nx*nx+ny*ny>1e-12) volume.push([nx,ny,0,nx*x+ny*y]);
+  }
+  return {m,pts,front,volume};
+}
+
+// Clip the parametric line A + t(B-A) against another part's hidden volume.
+function visibleRanges(a,b,self,models) {
+  let ranges = [[0,1]];
+  outer: for (const other of models) {
+    if (other === self) continue;
+    let lo=0, hi=1;
+    for (const [x,y,z,d] of other.volume) {
+      const u=x*a[0]+y*a[1]+z*a[2]-d+1e-6;
+      const v=x*b[0]+y*b[1]+z*b[2]-d+1e-6;
+      if (u>=0 && v>=0) continue outer;
+      if (u>0) lo=Math.max(lo,u/(u-v));
+      if (v>0) hi=Math.min(hi,u/(u-v));
+      if (lo>=hi) continue outer;
+    }
+    const rest=[];
+    for (const [l,r] of ranges) {
+      if (l<lo) rest.push([l,Math.min(r,lo)]);
+      if (r>hi) rest.push([Math.max(l,hi),r]);
+    }
+    ranges=rest;
+    if (!ranges.length) break;
+  }
+  return ranges;
+}
+
+function raster(ctx,lines,ntsc) {
+  const bits=new Uint8Array(256*192);
+  for (const line of lines) {
+    let [x,y,u,v]=line.map(Math.round);
+    const dx=Math.abs(u-x), dy=-Math.abs(v-y), sx=x<u?1:-1, sy=y<v?1:-1;
+    let err=dx+dy;
+    for (;;) {
+      if (x>=0 && x<256 && y>=0 && y<192) bits[y*256+x]=1;
+      if (x===u && y===v) break;
+      const e=2*err;
+      if (e>=dy) {err+=dy; x+=sx;}
+      if (e<=dx) {err+=dx; y+=sy;}
+    }
+  }
+  const img=ctx.createImageData(256,192);
+  for (let i=0;i<bits.length;i++) {
+    const single=ntsc && !(i%256 && bits[i-1]) && !(i%256<255 && bits[i+1]);
+    img.data.set(!bits[i] ? [0,0,0,255] : !single ? [255,255,255,255] :
+      i%2 ? [255,149,48,255] : [74,159,255,255],4*i);
+  }
+  ctx.putImageData(img,0,0);
+}
+
+function draw(canvas,item,yaw,pitch,time,zoom=1,cull=true,detail=true,mode="hd") {
+  const pixel=mode!=="hd", dpr=Math.min(devicePixelRatio,2);
+  const w=pixel?256:Math.round(canvas.clientWidth*dpr), h=pixel?192:Math.round(canvas.clientHeight*dpr);
+  if (!w || !h) return;
+  if (canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h;}
+  const ctx=canvas.getContext("2d");
+  ctx.clearRect(0,0,w,h);
+  const scale=Math.min(w,h)*.426*zoom/item.radius;
+  const models=item.parts.map(m=>project(m,yaw,pitch,time));
+  const lines=[];
+  for (const model of models) {
+    const {m,pts,front}=model;
+    function segment(i,j,color) {
+      const a=pts[i], b=pts[j];
+      const x=w/2+a[0]*scale, y=h/2-a[1]*scale;
+      const dx=(b[0]-a[0])*scale, dy=(a[1]-b[1])*scale;
+      for (const [l,r] of cull?visibleRanges(a,b,model,models):[[0,1]]) {
+        if (pixel) lines.push([x+dx*l,y+dy*l,x+dx*r,y+dy*r]);
+        else {
+          ctx.strokeStyle=color;
+          ctx.beginPath();ctx.moveTo(x+dx*l,y+dy*l);ctx.lineTo(x+dx*r,y+dy*r);ctx.stroke();
+        }
+      }
+    }
+    ctx.lineWidth=dpr*(canvas===get("view")?1.65:1.25);
+    ctx.lineCap="round";
+    for (const [i,j,l,r] of m.edges) {
+      if (front[l]||front[r]||!cull)
+        segment(i,j,m.part.spin && (canvas!==view || get("tint").checked)?"#ffb76b":front[l]===front[r]?"#56bdaf":"#9afbdd");
+    }
+    if (detail) for (const [i,j,f] of m.details)
+      if (f===255||front[f]||!cull) segment(i,j,"#e0eeff");
+  }
+  if (pixel) raster(ctx,lines,mode==="ntsc");
+}
+
+const modal=get("inspector"), view=get("view");
+const storageKey="rim-runner.concepts.v1";
+let stars=new Set();
+try { stars=new Set(JSON.parse(localStorage.getItem(storageKey)||"[]").filter(id=>catalog[id])); } catch {}
+let category="All", savedOnly=false, current, filtered=[], moving=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+let yaw,pitch,zoom,spinTime,gridTime=0,drag=null;
+let noticeTimer;
+function notify(message) {
+  (modal.open?modal:document.body).append(get("notice"));
+  get("notice").textContent=message;
+  clearTimeout(noticeTimer);
+  noticeTimer=setTimeout(()=>get("notice").textContent="",2400);
+}
+function mark(button,item) {
+  const chosen=stars.has(item.id);
+  button.textContent=chosen?"\u2605":"\u2606";
+  button.setAttribute("aria-pressed",chosen);
+  button.setAttribute("aria-label","Shortlist "+item.ship.name);
+}
+function toggle(item) {
+  if (stars.has(item.id)) stars.delete(item.id); else stars.add(item.id);
+  try {localStorage.setItem(storageKey,JSON.stringify([...stars]));}
+  catch {notify("Shortlist available for this session only");}
+  mark(item.star,item);
+  if (current===item) mark(get("favorite"),item);
+  filter();
+}
+function roles(ship) {
+  return ship.roles_by_faction?.[get("faction").value] ?? [ship.fleet_role];
+}
+function fleetMatrix() {
+  const faction=get("faction").value, matrix=get("matrix");
+  matrix.hidden=!faction;
+  matrix.replaceChildren();
+  if (!faction) return;
+  const title=document.createElement("strong");
+  const total=fleet.filter(({ship})=>ship.factions.includes(faction)).length;
+  title.textContent=faction+" | "+filtered.length+" of "+total+" designs shown | Shared roles count once per design";
+  matrix.append(title);
+  const groups=new Map();
+  for (const {ship} of filtered) for (const role of roles(ship)) {
+    if (!groups.has(role)) groups.set(role,[]);
+    groups.get(role).push(ship.name);
+  }
+  for (const [role,names] of [...groups].sort(([a],[b])=>a.localeCompare(b))) {
+    const group=document.createElement("div"), label=document.createElement("small");
+    label.textContent=role+" ("+names.length+")";
+    group.append(label,names.join(" · "));
+    matrix.append(group);
+  }
+}
+function badges(container,ship) {
+  container.replaceChildren(...[...roles(ship),...ship.factions].map(text=>{
+    const badge=document.createElement("span");
+    badge.textContent=text;
+    return badge;
+  }));
+}
+for (const faction of [...new Set(fleet.flatMap(item=>item.ship.factions))].sort())
+  get("faction").add(new Option(faction,faction));
+for (const name of ["All",...new Set(fleet.map(i=>i.ship.category))]) {
+  const btn=document.createElement("button");
+  btn.textContent=name;
+  btn.onclick=()=>{category=name;filter();};
+  get("filters").insertBefore(btn,get("tier"));
+}
+const observer=new IntersectionObserver(entries=>{
+  for (const entry of entries) entry.target.visible=entry.isIntersecting;
+});
+for (const item of fleet) {
+  const {ship,index,rotor}=item;
+  const card=document.createElement("article");
+  card.innerHTML='<button class="card"><span class="field"><canvas></canvas><span class="tag"></span><span class="tag rotor"></span></span><span class="info"><strong></strong><small></small><span class="badges"></span></span></button><button class="star"></button>';
+  card.querySelector(".tag").textContent=String(index+1).padStart(2,"0")+" / "+ship.size_tier;
+  if (rotor) card.querySelector(".rotor").textContent="ROTOR  "+rotor+" rad/s";
+  card.querySelector("strong").textContent=ship.name;
+  badges(card.querySelector(".badges"),ship);
+  card.querySelector("small").textContent=ship.flight_model+"  /  "+ship.ai_tactic;
+  item.star=card.querySelector(".star");
+  mark(item.star,item);
+  item.star.onclick=()=>toggle(item);
+  card.querySelector(".card").onclick=()=>inspect(item);
+  item.card=card;
+  item.canvas=card.querySelector("canvas");
+  observer.observe(item.canvas);
+  get("grid").append(card);
+}
+function filter() {
+  for (const btn of document.querySelectorAll("nav button")) btn.setAttribute("aria-pressed",btn.textContent===category);
+  filtered=fleet.filter(item=>{
+    const visible=(!savedOnly||stars.has(item.id))&&(category==="All"||item.ship.category===category)&&
+      (!get("faction").value||item.ship.factions.includes(get("faction").value))&&
+      (!get("tier").value||item.ship.size_tier===get("tier").value);
+    item.card.hidden=!visible;
+    if (visible) badges(item.card.querySelector(".badges"),item.ship);
+    return visible;
+  });
+  fleetMatrix();
+  get("count").textContent=filtered.length?filtered.length+" / "+fleet.length+" DESIGNS":"No matches. Change filters or star a design.";
+  get("saved").textContent="\u2605 Shortlist ("+stars.size+")";
+  get("saved").setAttribute("aria-pressed",savedOnly);
+  get("ids").disabled=!stars.size;
+}
+get("saved").onclick=()=>{savedOnly=!savedOnly;filter();};
+get("tier").onchange=get("faction").onchange=filter;
+filter();
+function motion() {get("motion").textContent=moving?"Pause gallery":"Animate gallery";}
+get("motion").onclick=()=>{moving=!moving;motion();};
+motion();
+get("auto").checked=moving;
+get("spin").checked=moving;
+
+function reset() {
+  yaw=current.index === 0 ? .36 : .78;
+  pitch=.38;zoom=1;spinTime=0;drag=null;
+}
+function inspect(item) {
+  current=item;
+  const {id,ship,parts,rotor}=item;
+  reset();
+  mark(get("favorite"),item);
+  get("title").textContent=ship.name;
+  get("code").textContent=ship.category+" / "+ship.size_tier+" / "+id;
+  get("profile").textContent=ship.flight_model+"  /  "+ship.ai_tactic;
+  get("description").textContent=ship.description;
+  badges(get("owners"),ship);
+  get("key").hidden=!rotor;
+  get("spin").disabled=!rotor;
+  get("stats").innerHTML=["mass","turn","speed","shields","cargo","slots","price"].map(k=>
+    "<div><small>"+k.toUpperCase()+"</small>"+ship[k].toLocaleString()+"</div>").join("");
+  get("rows").innerHTML=parts.map(m=>(m.part.spin?'<tr class="moving">':"<tr>")+[m.part.name||"Hull",m.part.vertices.length,m.planes.length,m.edges.length,m.euler,m.bytes].map(v=>"<td>"+v+"</td>").join("")+"</tr>").join("");
+  get("budget").textContent=parts.reduce((n,m)=>n+m.bytes,0)+" bytes / ~"+parts.length+" render slot"+(parts.length===1?"":"s");
+  get("exportNote").textContent=(rotor?"Rotor "+rotor+" rad/s. ":"")+(ship.parts?"Exports one mesh per part, with transform metadata in JSON and assembly comments. ":"")+"Runtime values are proposals.";
+  if (!modal.open) modal.showModal();
+  modal.scrollTop=0;
+}
+function step(delta) {
+  const group=filtered.length?filtered:fleet;
+  const index=group.indexOf(current);
+  inspect(group[index<0?0:(index+delta+group.length)%group.length]);
+}
+get("next").onclick=()=>step(1);
+get("prev").onclick=()=>step(-1);
+get("close").onclick=()=>modal.close();
+get("reset").onclick=reset;
+get("favorite").onclick=()=>toggle(current);
+view.onpointerdown=e=>{
+  view.setPointerCapture(e.pointerId);
+  drag=[e.clientX,e.clientY];get("auto").checked=false;
+};
+view.onlostpointercapture=()=>drag=null;
+view.onpointermove=e=>{
+  if (!drag) return;
+  yaw+=(e.clientX-drag[0])*.01;
+  pitch+=(e.clientY-drag[1])*.01;
+  drag=[e.clientX,e.clientY];
+};
+function magnify(factor) {zoom=Math.min(5,Math.max(.3,zoom*factor));}
+view.addEventListener("wheel",e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.0015));},{passive:false});
+view.onkeydown=e=>{
+  if (e.key==="+"||e.key==="=") magnify(1.15);
+  else if (e.key==="-") magnify(1/1.15);
+  else if (e.key.startsWith("Arrow")) {
+    get("auto").checked=false;
+    yaw+=.1*((e.key==="ArrowRight")-(e.key==="ArrowLeft"));
+    pitch+=.1*((e.key==="ArrowDown")-(e.key==="ArrowUp"));
+  } else return;
+  e.preventDefault();
+};
+
+async function copy(value) {
+  try {await navigator.clipboard.writeText(value);notify("Copied to clipboard");}
+  catch {
+    get("output").value=value;
+    get("fallback").showModal();
+    get("output").select();
+    try {
+      if (document.execCommand("copy")) {get("fallback").close();notify("Copied to clipboard");}
+    } catch { /* Keep the text selected for manual copy. */ }
+  }
+}
+function entries({ship,id,parts}) {
+  const {parts:unused,...meta}=ship;
+  return Object.fromEntries(parts.map(({part},i)=>{
+    const key=parts.length===1?id:id+"_"+(i+1);
+    const station=ship.size_tier==="Station";
+    const runtime={gun:[0,0,station?0:Math.max(...part.vertices.map(v=>v[2]))],
+      target_radius:Math.ceil(Math.max(...part.vertices.map(v=>Math.hypot(...v)))),
+      base_hp:station?0:Math.ceil(ship.shields/20),bounty:0,missiles:0,scoopable:false};
+    return [key,{...meta,...part,name:ship.name+(ship.parts?" / "+part.name:""),
+      category:station?"station":ship.price?"player":"npc",role:ship.category,runtime}];
+  }));
+}
+get("ids").onclick=()=>copy(JSON.stringify([...stars]));
+get("json").onclick=()=>copy(JSON.stringify(entries(current),null,2));
+get("asm").onclick=()=>copy(current.parts.map(m=>
+  "; "+m.part.name+" | offset "+(m.part.offset||[0,0,0]).join(",")+
+  (m.part.spin?" | Z "+m.part.spin.rate+" rad/s":"")+"\n"+toAssembly(m.part,m)).join("\n"));
+
+let last=0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now-last<(modal.open?16:40)) return;
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  if (modal.open) {
+    if (control("auto")) yaw+=dt*.29;
+    if (control("spin")) spinTime+=dt;
+    const mode=get("display").value;
+    view.classList.toggle("pixel",mode!=="hd");
+    if (mode!=="hd") view.style.width=Math.min(get("stage").clientWidth,get("stage").clientHeight*4/3)+"px";
+    else view.style.removeProperty("width");
+    draw(view,current,yaw,pitch,spinTime,zoom,control("cull"),control("details"),mode);
+  } else {
+    if (moving) gridTime+=dt;
+    for (const item of filtered) {
+      if (!item.canvas.visible) continue;
+      const start=item.index === 0 ? .32 : item.rotor ? 1.04 : .66+item.index%3*.14;
+      draw(item.canvas,item,start+gridTime*.15,.39,gridTime);
+    }
+  }
+}
+requestAnimationFrame(frame);
+</script>
+</html>

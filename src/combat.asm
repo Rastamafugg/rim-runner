@@ -1,97 +1,182 @@
+shift_signed MACRO
+        ASRA
+        RORB
+        ASRA
+        RORB
+        ASRA
+        RORB
+        IFGT    \1-3
+        ASRA
+        RORB
+        ENDC
+        IFGT    \1-4
+        ASRA
+        RORB
+        ENDC
+        IFGT    \1-5
+        ASRA
+        RORB
+        ENDC
+        IFGT    \1-6
+        ASRA
+        RORB
+        ENDC
+        ENDM
+
 ; Step the rotating station, both hostile state machines, and the wraparound
 ; world positions before calculating any camera-space centers.
 update_arena:
         LDU     #objects
-        JSR     update_hostile
-        LDU     #objects+OBJ_SIZE*2
-        JSR     update_hostile
-        LDA     #-1
-        STA     <rot_sin
-        LDX     #objects+OBJ_SIZE+OBJ_MATRIX
-        LDY     #objects+OBJ_SIZE+OBJ_MATRIX+6
-        JSR     fighter_trim
+arena_object:
+        BSR     update_object
+        LEAU    OBJ_SIZE,U
+        CMPU    #object_centers
+        BLO     arena_object
+arena_done:
+        RTS
+
+update_object:
+        LDA     OBJ_FLAGS,U
+        BITA    #EMPTY+POSSESSED
+        BNE     arena_done
+        BITA    #INACTIVE
+        LBNE    update_inactive
+        BITA    #STATION
+        BEQ     update_hostile
+        LEAX    OBJ_MATRIX,U
+        LEAY    6,X
+        BSR     rotate_station_rows
         LDA     <flight_step
         ANDA    #REPAIR_MASK
         CMPA    #STATION_REPAIR
         BNE     arena_done
-        LDX     #objects+OBJ_SIZE+OBJ_MATRIX
-        JMP     repair_basis
-arena_done:
+        LEAX    OBJ_MATRIX,U
+        JMP     repair_roll_basis
+
+; Same rounded rotation as rotate_rows with cos=16382 and sin=256.
+; Removing the identity term leaves (-2*a +/- 256*b + 8192) / 16384.
+; Divide the numerator by 2, then take two arithmetic shifts around the b
+; term to keep the entire correction in a signed word.
+        IFNE    STATION_ROLL_COS-16382
+        ERROR   STATION_ROLL_COS mismatch
+        ENDC
+        IFNE    STATION_ROLL_SIN-256
+        ERROR   STATION_ROLL_SIN mismatch
+        ENDC
+rotate_station_rows:
+        LDA     #3
+        STA     <math_iter
+station_roll_component:
+        LDD     #4096
+        SUBD    ,X
+        shift_signed 7
+        SUBD    ,Y
+        shift_signed 6
+        ADDD    ,X
+        STD     <rot_x
+        LDD     #4096
+        SUBD    ,Y
+        shift_signed 7
+        ADDD    ,X
+        shift_signed 6
+        ADDD    ,Y
+        STD     ,Y++
+        LDD     <rot_x
+        STD     ,X++
+        DEC     <math_iter
+        BNE     station_roll_component
         RTS
 
 update_hostile:
-        LDA     OBJ_FLAGS,U
-        BITA    #EXPLODING+RESPAWNING
-        LBNE    update_inactive
-        LDD     <ship_pos
-        SUBD    OBJ_POS,U
-        STD     <ai_delta
-        LDD     <ship_pos+2
-        SUBD    OBJ_POS+2,U
-        STD     <ai_delta+2
-        LDD     <ship_pos+4
-        SUBD    OBJ_POS+4,U
-        STD     <ai_delta+4
+        TST     OBJ_MUZZLE,U
+        BEQ     hostile_role
+        DEC     OBJ_MUZZLE,U
+hostile_role:
+        LDA     OBJ_AI_ROLE,U
+        CMPA    #ROLE_COMBAT
+        BEQ     hostile_combat
+        CMPA    #ROLE_ESCORT
+        LBNE    arena_done
+        BRA     hostile_target
+hostile_combat:
+        TST     OBJ_SIDE,U
+        BEQ     hostile_coast
+hostile_target:
+        LBSR    choose_target
+        BEQ     hostile_coast
+        LBSR    target_delta
         TST     OBJ_SWEEP,U
         BNE     hostile_peel
-        ADDD    #24*256
-        CMPD    #48*256
+        LDY     #ai_delta
+        LDB     #38
+        LBSR    hostile_box
         BHI     hostile_pursue
-        LDD     <ai_delta
-        ADDD    #24*256
-        CMPD    #48*256
-        BHI     hostile_pursue
-        LDD     <ai_delta+2
-        ADDD    #24*256
-        CMPD    #48*256
-        BHI     hostile_pursue
-
-        ; Hold a lateral departure course and the approach's depth sign
-        ; through the pass, even after the player moves to the other side.
-        LDA     #PEELING+HOSTILE
+        ; Hold a departure heading about 80 degrees across the approach.
+        ; Choose the side opposite the player in the fighter's local frame.
+        JSR     measure_heading
+        LDA     OBJ_FLAGS,U
+        ORA     #PEELING
         STA     OBJ_FLAGS,U
-        LDA     #36
+        LDA     #90
         STA     OBJ_SWEEP,U
-        LDD     #$0180
-        TST     <ai_delta
-        BMI     hostile_set_lateral
-        LDD     #-$0180
-hostile_set_lateral:
-        STD     OBJ_VEL,U
-        LDD     #$0040
-        STD     OBJ_VEL+2,U
-        LDD     #-$0140
-        TST     OBJ_VEL+4,U
-        BMI     hostile_set_depth
-        LDD     #$0140
-hostile_set_depth:
-        STD     OBJ_VEL+4,U
+        LEAX    OBJ_MATRIX+6,U
+        PSHS    X
+        LEAX    -6,X
+        LEAY    OBJ_ESCAPE,U
+hostile_escape_axis:
+        LDD     ,X
+        TST     <aim_yaw
+        BMI     hostile_escape_right
+        JSR     negate_word
+hostile_escape_right:
+        ASRA
+        RORB
+        STD     <rot_x
+        LDD     12,X
+        shift_signed 3
+        ADDD    <rot_x
+        STA     ,Y+
+        LEAX    2,X
+        CMPX    ,S
+        BNE     hostile_escape_axis
+        LEAS    2,S
+        BRA     hostile_steer
+hostile_coast:
+        CLR     <aim_forward
+        LBRA    hostile_integrate
+
 hostile_peel:
         DEC     OBJ_SWEEP,U
-        BNE     hostile_integrate
-        LDA     #HOSTILE
+        BEQ     hostile_reengage
+        LDY     #ai_delta
+        LDB     #82
+        LBSR    hostile_box
+        BLS     hostile_steer
+hostile_reengage:
+        CLR     OBJ_SWEEP,U
+        LDA     OBJ_FLAGS,U
+        ANDA    #255-PEELING
         STA     OBJ_FLAGS,U
-        BRA     hostile_integrate
-
 hostile_pursue:
-        ; Proportional world-space steering. Limit the desired velocity
-        ; before easing one quarter of the way toward it each frame.
-        LDX     #ai_delta
-        LEAY    OBJ_VEL,U
-        JSR     steer_axis
-        JSR     steer_axis
-        JSR     steer_axis
-hostile_integrate:
-        LDD     OBJ_POS,U
-        ADDD    OBJ_VEL,U
-        STD     OBJ_POS,U
-        LDD     OBJ_POS+2,U
-        ADDD    OBJ_VEL+2,U
-        STD     OBJ_POS+2,U
-        LDD     OBJ_POS+4,U
-        ADDD    OBJ_VEL+4,U
-        STD     OBJ_POS+4,U
-
+        ; Aim above or below the player for a fly-by. Keep the actual
+        ; player position for break-off and when the nose gun can fire.
+        LDA     OBJ_AI,U
+        CMPA    #1
+        BHI     hostile_pass
+        LDY     #ai_delta
+        LDB     #76
+        LBSR    hostile_box
+        BLS     hostile_steer
+hostile_pass:
+        LDA     <ai_delta+2
+        BMI     hostile_pass_below
+        SUBA    #12
+        BRA     hostile_pass_store
+hostile_pass_below:
+        ADDA    #12
+hostile_pass_store:
+        STA     <ai_delta+2
+hostile_steer:
         JSR     measure_heading
         LDD     <aim_forward
         BLE     heading_behind
@@ -138,12 +223,13 @@ heading_choose:
         LDD     #256
         STD     ,S
 heading_rate:
+        ; Forward' = s*right/up + c*forward, so s follows the aim error.
         CMPD    <rot_x
         LDB     ,S
         STB     <rot_sin
         LEAY    OBJ_MATRIX+12,U
         BCS     heading_trim
-        JSR     fighter_turn
+        JSR     hull_turn
         BRA     heading_no_turn
 heading_trim:
         JSR     fighter_trim
@@ -215,36 +301,193 @@ hostile_repair_slot:
 hostile_viper_repair:
         CMPA    #VIPER_REPAIR
 hostile_repair:
-        BNE     hostile_done
+        BNE     hostile_integrate
         LEAX    OBJ_MATRIX,U
-        JMP     repair_basis
-hostile_done:
+        JSR     repair_basis
+hostile_integrate:
+        ; Scale the repaired forward row directly into wrapping Q8.8 velocity.
+        LDX     OBJ_HULL,U
+        LDA     HULL_SPEED,X
+        TST     OBJ_SWEEP,U
+        BNE     hostile_throttle
+        TST     <aim_forward
+        BPL     hostile_throttle
+        LSRA                   ; slow down while turning back onto the run
+hostile_throttle:
+        STA     <mul_hi
+        LEAX    OBJ_MATRIX+MAT_SIZE,U
+        PSHS    X
+        LEAX    -6,X
+        LEAY    OBJ_POS,U
+hostile_move_axis:
+        LDD     ,X++
+        JSR     mul_word_u8
+        ADDD    #4
+        shift_signed 3
+        STD     OBJ_VEL-OBJ_POS,Y
+        ADDD    ,Y
+        STD     ,Y++
+        CMPX    ,S
+        BNE     hostile_move_axis
+        PULS    X,PC
+
+; U is the ship, or zero to search from the observer for any ship.
+; Squared distances use all 16 bits of each wrapping Q8.8 delta.
+choose_target:
+        ; The stock arena's two fighters share a side.
+        LDA     scenario_active
+        ORA     god_mode
+        BNE     target_search
+        LDA     player_side
+        CMPA    #SIDE_FRIENDLY
+        BNE     target_search
+        LDX     #ship_pos
         RTS
+target_search:
+        PSHS    U
+        CLR     <object_index
+        LDX     #ship_pos
+        CMPU    #0
+        BEQ     target_origin
+        LDD     OBJ_SIDE,U
+        STA     <hud_value
+        STB     <object_index
+        LEAX    OBJ_POS,U
+target_origin:
+        STX     <vertex_ptr
+        LDD     #$FFFF
+        STD     <world_camera
+        STD     <world_camera+2
+        LDX     #0
+        STX     <mesh_ptr
+        TST     <object_index
+        BEQ     target_objects
+        TST     god_mode
+        BNE     target_objects
+        LDA     player_side
+        BSR     target_side_match
+        BEQ     target_objects
+        LDX     #ship_pos
+        BSR     target_distance
+target_objects:
+        LDU     #objects
+target_object:
+        CMPU    ,S
+        BEQ     target_next
+        LDA     OBJ_FLAGS,U
+        BITA    #INACTIVE
+        BNE     target_next
+        BITA    #STATION
+        BEQ     target_check_side
+        LDA     <object_index
+        CMPA    #ROLE_ESCORT
+        BNE     target_next
+target_check_side:
+        TST     <object_index
+        BEQ     target_candidate
+        LDA     OBJ_SIDE,U
+        BSR     target_side_match
+        BEQ     target_next
+target_candidate:
+        LEAX    OBJ_POS,U
+        BSR     target_distance
+target_next:
+        LEAU    OBJ_SIZE,U
+        CMPU    #object_centers
+        BLO     target_object
+        LDX     <mesh_ptr
+        PULS    U,PC
+
+; Escort engages the fly-by steering around a friendly contact.
+target_side_match:
+        LDB     <object_index
+        CMPB    #ROLE_ESCORT
+        BNE     target_opposes
+        CMPA    <hud_value
+        BNE     target_match
+        CLRA
+        RTS
+target_match:
+        LDA     #1
+        RTS
+
+target_opposes:
+        TSTA
+        BEQ     target_side_done
+        CMPA    <hud_value
+target_side_done:
+        RTS
+
+target_distance:
+        LDB     #3
+        PSHS    B,X
+        LDY     <vertex_ptr
+        LDD     #0
+        STD     <wide_sum
+        STD     <wide_sum+2
+target_distance_axis:
+        LDD     ,X++
+        SUBD    ,Y++
+        STD     <q14_factor
+        JSR     multiply_q14
+        JSR     wide_add
+        DEC     ,S
+        BNE     target_distance_axis
+        CMPD    <world_camera
+        BHI     target_distance_done
+        BNE     target_nearer
+        LDD     <wide_sum+2
+        CMPD    <world_camera+2
+        BHS     target_distance_done
+target_nearer:
+        LDD     <wide_sum
+        STD     <world_camera
+        LDD     <wide_sum+2
+        STD     <world_camera+2
+        LDD     1,S
+        STD     <mesh_ptr
+target_distance_done:
+        PULS    B,X,PC
+
+target_delta:
+        LEAY    OBJ_POS,U
+world_delta:
+        PSHS    U
+        LDU     #ai_delta
+world_delta_axis:
+        LDD     ,X++
+        SUBD    ,Y++
+        STD     ,U++
+        CMPU    #ai_delta+6
+        BLO     world_delta_axis
+        PULS    U,PC
+
+; Return higher if any signed whole-unit delta is outside +/- B.
+hostile_box:
+        LDA     ,Y
+        BPL     hostile_box_x
+        NEGA
+hostile_box_x:
+        PSHS    B
+        CMPA    ,S
+        BHI     hostile_box_done
+        LDA     2,Y
+        BPL     hostile_box_y
+        NEGA
+hostile_box_y:
+        CMPA    ,S
+        BHI     hostile_box_done
+        LDA     4,Y
+        BPL     hostile_box_z
+        NEGA
+hostile_box_z:
+        CMPA    ,S
+hostile_box_done:
+        PULS    B,PC
 
 ; Q1.14 plane rotation using three shears. For t = tan(angle/2), the
 ; shifts implement x -= t*y, y += sin(angle)*x, x -= t*y. The middle
 ; coefficient is 2*t minus its first correction for the larger turn.
-shift_signed MACRO
-        ASRA
-        RORB
-        ASRA
-        RORB
-        ASRA
-        RORB
-        IFGT    \1-3
-        ASRA
-        RORB
-        ENDC
-        IFGT    \1-4
-        ASRA
-        RORB
-        ENDC
-        IFGT    \1-5
-        ASRA
-        RORB
-        ENDC
-        ENDM
-
 fighter_shear MACRO
         LDD     ,Y
         ADDD    #\2
@@ -308,6 +551,28 @@ fighter_rotate MACRO
         RTS
         ENDM
 
+hull_turn:
+        PSHS    X
+        LDX     OBJ_HULL,U
+        LDB     HULL_TURN,X
+        CMPB    #5
+        BEQ     hull_turn_shear
+        ASLB
+        ASLB
+        LDX     #hull_turn_table
+        ABX
+        LDD     ,X
+        STD     <rot_cos
+        LDD     2,X
+        TST     <rot_sin
+        BPL     hull_turn_store
+        JSR     negate_word
+hull_turn_store:
+        STD     <rot_sin
+        PULS    X
+        JMP     rotate_rows
+hull_turn_shear:
+        PULS    X
         fighter_rotate fighter_turn,4,3,8
         fighter_rotate fighter_bank,5,6,16
         fighter_rotate fighter_trim,6,0,32
@@ -336,16 +601,11 @@ measure_heading:
         STA     <bolt_vector+2
         BRA     heading_transform
 heading_velocity:
-        LEAX    OBJ_VEL,U
-        LDY     #bolt_vector
-heading_velocity_axis:
-        LDD     ,X++
-        JSR     shift_q4
-        STB     ,Y+
-        CMPY    #bolt_vector+3
-        BLO     heading_velocity_axis
+        LEAY    OBJ_ESCAPE,U
+        BRA     heading_project
 heading_transform:
         LDY     #bolt_vector
+heading_project:
         LEAX    OBJ_MATRIX,U
         PSHS    U
         LDU     #aim_yaw
@@ -369,32 +629,19 @@ measure_axis:
         JSR     transform_q4_words
         PULS    U,PC
 
-steer_axis:
-        LDD     ,X++
-        JSR     shift_q4
-        CMPD    #$0130
-        BLE     steer_lower_limit
-        LDD     #$0130
-steer_lower_limit:
-        CMPD    #-$0130
-        BGE     steer_ease
-        LDD     #-$0130
-steer_ease:
-        SUBD    ,Y
-        ASRA
-        RORB
-        ASRA
-        RORB
-        ADDD    ,Y
-        STD     ,Y++
-        RTS
-
 update_inactive:
         DEC     OBJ_RESPAWN,U
         BNE     inactive_done
         BITA    #EXPLODING
         BEQ     respawn_hostile
-        LDA     #HOSTILE+RESPAWNING
+        TST     scenario_active
+        BEQ     inactive_respawn
+        LDA     #EMPTY
+        STA     OBJ_FLAGS,U
+        RTS
+inactive_respawn:
+        ANDA    #255-EXPLODING-PEELING
+        ORA     #RESPAWNING
         STA     OBJ_FLAGS,U
         LDA     #6
         STA     OBJ_RESPAWN,U
@@ -402,9 +649,10 @@ inactive_done:
         RTS
 
 respawn_hostile:
-        LDA     #HOSTILE
+        ANDA    #255-RESPAWNING
         STA     OBJ_FLAGS,U
-        LDA     #2
+        LDX     OBJ_HULL,U
+        LDA     HULL_HP,X
         STA     OBJ_HP,U
         LDA     #24
         STA     OBJ_AI,U
@@ -428,7 +676,7 @@ respawn_right:
         LDA     #29
 respawn_position:
         STD     <move_input
-        LDA     #83
+        LDA     #101
         STA     <move_input+2
         LDX     #transpose
         LDY     #move_input
@@ -445,11 +693,8 @@ respawn_axis MACRO
         respawn_axis 4
         LDX     #camera_matrix
         LEAY    OBJ_MATRIX,U
-respawn_basis:
-        LDD     ,X++
-        STD     ,Y++
-        CMPX    #camera_matrix+MAT_SIZE
-        BLO     respawn_basis
+        LDB     #MAT_SIZE
+        JSR     copy_bytes
         LEAX    OBJ_MATRIX,U
         JMP     reverse_heading
 
@@ -467,6 +712,138 @@ reverse_axis MACRO
         reverse_axis 14
         reverse_axis 16
         RTS
+
+; A conservative collision sphere uses the station radius or three quarters
+; of a fighter's target radius. Push on the largest separating axis.
+update_collisions:
+        LDU     #objects
+collision_object:
+        LDA     OBJ_FLAGS,U
+        BITA    #INACTIVE
+        LBNE    collision_next
+        LDX     OBJ_HULL,U
+        LDA     HULL_RADIUS,X
+        LDB     OBJ_FLAGS,U
+        BITB    #STATION
+        BNE     collision_set_radius
+        LDB     #3
+        MUL
+        LSRB
+        LSRB
+        TFR     B,A
+collision_set_radius:
+        INCA
+        STA     collision_radius
+        LDB     #6
+        STB     collision_offset
+        LDD     #0
+        STD     <bolt_span
+        STD     <bank_target
+collision_probe:
+        DEC     collision_offset
+        DEC     collision_offset
+        LDB     collision_offset
+        LEAY    OBJ_POS,U
+        LDD     B,Y
+        LDX     #ship_pos
+        PSHS    D
+        LDB     collision_offset
+        LDD     B,X
+        SUBD    ,S++
+        JSR     abs_word
+        CMPA    collision_radius
+        LBHS    collision_next
+        CMPD    <bank_target
+        BLT     collision_square
+        STD     <bank_target
+        LDB     collision_offset
+        STB     <bolt_vector
+collision_square:
+        TFR     A,B
+        MUL
+        ADDD    <bolt_span
+        STD     <bolt_span
+        TST     collision_offset
+        BNE     collision_probe
+        LDA     collision_radius
+        TFR     A,B
+        MUL
+        CMPD    <bolt_span
+        LBLS    collision_next
+
+        LDA     OBJ_FLAGS,U
+        BITA    #STATION
+        LBNE    station_contact
+collision_bounce:
+        LDB     <bolt_vector
+        STB     collision_offset
+        LEAX    OBJ_POS,U
+        LDY     #ai_delta
+        JSR     relative_vector
+        LDX     #camera_matrix+12
+        JSR     dot_q14
+        LDX     #shield_fwd
+        TSTA
+        BPL     collision_damage
+        LEAX    1,X
+collision_damage:
+        LDA     #12
+        JSR     apply_shield_damage
+        LDA     #5
+        STA     impact_frames
+        PSHS    U
+        JSR     collision_sound
+        PULS    U
+
+        ; Carry the same shove into local and system position. The station
+        ; stays anchored and the player's thrust vector is preserved.
+        LDD     #0
+        STD     <ai_delta
+        STD     <ai_delta+2
+        STD     <ai_delta+4
+        LDB     collision_offset
+        LDX     #ship_pos
+        LEAY    OBJ_POS,U
+        LDD     B,X
+        PSHS    D
+        LDB     collision_offset
+        LDD     B,Y
+        SUBD    ,S
+        BMI     collision_positive
+        LDA     collision_radius
+        ADDA    #3
+        NEGA
+        BRA     collision_add
+collision_positive:
+        LDA     collision_radius
+        ADDA    #3
+collision_add:
+        CLRB
+        LDB     collision_offset
+        LEAX    B,X
+        LEAY    B,Y
+        CLRB
+        ADDD    ,Y
+        STD     ,X
+        SUBD    ,S++
+        PSHS    D
+        LDX     #ai_delta
+        LDB     collision_offset
+        LEAX    B,X
+        PULS    D
+        STD     ,X
+        LDX     #system_pos
+        LDY     #ai_delta
+        JSR     system_move_axis
+collision_next:
+        LEAU    OBJ_SIZE,U
+        CMPU    #object_centers
+        LBLO    collision_object
+        RTS
+
+        IF COLD_PASS
+        INCLUDE "docking.asm"
+        ENDC
 
 ; Select the nearest active hostile in the aiming window, independently of
 ; draw order. A cooldown expires in simulation frames, then waits for range.
@@ -504,19 +881,28 @@ combat_targets:
         LBNE    combat_done
         LDU     #objects
         LDX     #object_centers
-        BSR     combat_hostile
-        TST     <hull_breach
-        LBNE    combat_done
-        LDU     #objects+OBJ_SIZE*2
-        LDX     #object_centers+12
-        BRA     combat_hostile
-
-combat_hostile:
+combat_object:
         LDA     OBJ_FLAGS,U
-        BITA    #EXPLODING+RESPAWNING
-        LBNE    combat_done
+        BITA    #INACTIVE+STATION
+        BNE     combat_next
+        TST     god_mode
+        BNE     combat_object_lock
+        LDA     OBJ_SIDE,U
+        BEQ     combat_object_fire
+        CMPA    player_side
+        BEQ     combat_object_fire
+combat_object_lock:
         BSR     combat_lock
-        BRA     combat_range
+combat_object_fire:
+        PSHS    X
+        BSR     combat_range
+        PULS    X
+combat_next:
+        LEAX    6,X
+        LEAU    OBJ_SIZE,U
+        CMPU    #object_centers
+        BLO     combat_object
+        RTS
 
 ; The center pointer survives projection so its original Q4 depth is kept.
 combat_lock:
@@ -526,16 +912,27 @@ combat_lock:
         BLE     combat_lock_done
         CMPD    <lock_depth
         BGE     combat_lock_done
-        JSR     load_project_center
-        JSR     project_point
+        JSR     project_center
         BCS     combat_lock_done
+        LDX     OBJ_HULL,U
+        LDA     HULL_RADIUS,X
+        LDB     #32
+        MUL
+        JSR     project_component
+        CMPD    #10
+        BHS     target_radius_ready
+        LDD     #10
+target_radius_ready:
+        STD     <bolt_span
         LDD     <project_xy
-        SUBD    #CX-10
-        CMPD    #20
+        SUBD    #CX
+        JSR     abs_word
+        CMPD    <bolt_span
         BHI     combat_lock_done
         LDD     <project_xy+2
-        SUBD    #CY-10
-        CMPD    #20
+        SUBD    #CY
+        JSR     abs_word
+        CMPD    <bolt_span
         BHI     combat_lock_done
         LDX     ,S
         LDD     4,X
@@ -546,67 +943,84 @@ combat_lock:
 combat_lock_done:
         PULS    X,PC
 combat_range:
+        LDA     OBJ_AI_ROLE,U
+        CMPA    #ROLE_COMBAT
+        BNE     combat_skip
         TST     OBJ_AI,U
         BEQ     combat_engage
         DEC     OBJ_AI,U
-        LBNE    combat_done
+        BEQ     combat_engage
+combat_skip:
+        RTS
 combat_engage:
-        LDD     4,X
+        STX     <center_ptr
+        LDA     OBJ_SIDE,U
+        BEQ     combat_skip
+        JSR     choose_target
+        BEQ     combat_skip
+        CMPX    #ship_pos
+        BNE     combat_aim_delta
+        LDY     <center_ptr
+        LDD     4,Y
         ADDD    #76*16
         CMPD    #152*16
         BHI     combat_done
-        LDD     ,X
+        LDD     ,Y
         ADDD    #49*16
         CMPD    #98*16
         BHI     combat_done
-        LDD     2,X
+        LDD     2,Y
         ADDD    #38*16
         CMPD    #76*16
         BHI     combat_done
-        LEAX    OBJ_POS,U
+        JSR     target_delta
         LDY     #ai_delta
-shot_delta:
-        LDD     ,X++
-        JSR     negate_word
-        ADDD    <ship_pos-ai_delta,Y
-        STD     ,Y++
-        CMPY    #ai_delta+6
-        BLO     shot_delta
+        BRA     combat_measure
+combat_aim_delta:
+        JSR     target_delta
         LDY     #ai_delta
+        LDB     #76
+        JSR     hostile_box
+        BHI     combat_done
+combat_measure:
         JSR     measure_aim
         LDD     <aim_forward
         CMPD    #26*16          ; leave room for the nose in front of the center
         BLT     combat_done
-        ASRA
-        RORB
-        STD     <bolt_span
         LDD     <aim_yaw
         JSR     abs_word
         PSHS    D
         LDD     <aim_pitch
         JSR     abs_word
         ADDD    ,S++
-        CMPD    <bolt_span
+        CMPD    #5*16           ; keep the nose-gun line inside the shield radius
         BHI     combat_done
         JMP     spawn_bolt
 
 ; X points to the impacted shield. The flash and DAC are emitted on
 ; contact, even if the hit drains the bar to zero.
 combat_damage:
-        LDA     ,X
-        BEQ     combat_breach
-        SUBA    #8
-        BCC     combat_store_shield
-        CLRA
-combat_store_shield:
-        STA     ,X
+        LDA     #8
+        BSR     apply_shield_damage
+        TST     <hull_breach
+        LBNE    explosion_sound
         JMP     shield_sound
+apply_shield_damage:
+        LDB     ,X
+        BEQ     combat_breach
+        PSHS    A
+        SUBB    ,S+
+        BCC     combat_store_shield
+        CLRB
+combat_store_shield:
+        STB     ,X
+        RTS
 combat_breach:
         LDA     #12
         STA     <hull_breach
         CLR     <laser_timer
         CLR     <target_lock
-        JMP     explosion_sound
+        RTS
 combat_done:
         RTS
 
@@ -623,121 +1037,48 @@ spawn_find_slot:
 spawn_slot:
         STX     <bolt_ptr
         LDA     #24
-        LDB     #20             ; Cobra nose edge midpoint, local (0,0,+20)
         CMPU    #objects
-        BEQ     spawn_nose
+        BEQ     spawn_cooldown
         LDA     #29
-        LDB     #22             ; Viper nose edge midpoint
-spawn_nose:
+spawn_cooldown:
         STA     OBJ_AI,U
-        STB     <q14_factor
-        CLR     <q14_factor+1
-        LEAX    OBJ_MATRIX+12,U
-        LEAY    OBJ_MATRIX+18,U
-        PSHS    Y
-        LDY     <bolt_ptr
-spawn_nose_axis:
-        LDD     ,X++
-        JSR     multiply_q14
-        JSR     wide_start
-        JSR     round_q14_sum
-        ; X has advanced past this component of the forward row.
-        ADDD    OBJ_POS-OBJ_MATRIX-14,X
-        STD     ,Y++
-        CMPX    ,S
-        BLO     spawn_nose_axis
-        LEAS    2,S
-
-        ; Estimate flight time at eight units per step and lead the last
-        ; player movement. Slightly alternate the horizontal aim offset.
-        LDX     <bolt_ptr
-        LDY     #bolt_vector
-        JSR     relative_vector
-        JSR     bolt_max_axis
-        LDD     <bolt_span
-        ASLB
-        ROLA
-        INCA
-        STA     <bank_target    ; estimated travel in simulation steps
-        LDY     #bolt_vector
-        LDX     #ship_vel
-spawn_lead_axis:
-        LDA     <bank_target
-        STA     <mul_hi
-        LDD     ,X++
-        ASLB
-        ROLA
-        ASLB
-        ROLA
-        ASLB
-        ROLA
-        ASLB
-        ROLA
-        JSR     mul_word_u8
-        SUBD    ,Y
-        STD     ,Y++
-        CMPX    #ship_vel+6
-        BLO     spawn_lead_axis
-        LDA     <flight_step
-        BITA    #8
-        BEQ     spawn_spread_right
-        LDD     #-3*16
-        BRA     spawn_spread
-spawn_spread_right:
-        LDD     #3*16
-spawn_spread:
-        ADDD    <bolt_vector
+        LEAX    OBJ_MATRIX,U
+        LDY     #transpose_q14
+        JSR     transpose_words
+        LDX     #transpose_q14
+        LDY     OBJ_HULL,U
+        LDA     HULL_GUN,Y
+        CLRB
         STD     <bolt_vector
-        JSR     bolt_max_axis
-        LDD     <bolt_span
-        STD     <clip_span
-        LBEQ    bolt_update_done
-        LDU     <bolt_ptr
-        LEAU    BOLT_VEL,U
+        LDA     HULL_GUN+1,Y
+        STD     <bolt_vector+2
+        LDA     HULL_GUN+2,Y
+        STD     <bolt_vector+4
         LDY     #bolt_vector
-spawn_velocity_axis:
-        LDD     ,Y++
-        JSR     abs_word
-        CMPD    <clip_span
-        BEQ     spawn_full_axis
-        JSR     fraction_q8
-        TFR     A,B
-        CLRA
-        ASLB
-        ROLA
-        ASLB
-        ROLA
-        ASLB
-        ROLA
-        BRA     spawn_velocity_sign
-spawn_full_axis:
-        LDD     #8*256
-spawn_velocity_sign:
-        TST     -2,Y
-        BPL     spawn_velocity_store
-        JSR     negate_word
-spawn_velocity_store:
-        STD     ,U++
-        CMPY    #bolt_vector+6
-        BLO     spawn_velocity_axis
-        LDA     #BOLT_LIFE
-        STA     ,U
-        RTS
+        PSHS    U
+        LDU     #aim_yaw
+        JSR     transform_q4_words
+        PULS    U
+        LDY     <bolt_ptr
+spawn_nose_axis MACRO
+        LDD     aim_yaw+\1
+        ADDD    OBJ_POS+\1,U
+        STD     \1,Y
+        LDD     OBJ_MATRIX+12+\1,U
+        shift_signed 3          ; Q1.14 forward to Q8.8 at eight units/step
+        STD     BOLT_VEL+\1,Y
+        ENDM
+        spawn_nose_axis 0
+        spawn_nose_axis 2
+        spawn_nose_axis 4
 
-bolt_max_axis:
-        CLR     <bolt_span
-        CLR     <bolt_span+1
-        LDX     #bolt_vector
-bolt_max_next:
-        LDD     ,X++
-        JSR     abs_word
-        CMPD    <bolt_span
-        BLS     bolt_max_test
-        STD     <bolt_span
-bolt_max_test:
-        CMPX    #bolt_vector+6
-        BLO     bolt_max_next
-        RTS
+        LDA     OBJ_SIDE,U
+        STA     BOLT_SIDE,Y
+        LDA     #BOLT_LIFE
+        STA     BOLT_TTL,Y
+        LDA     #2
+        STA     OBJ_MUZZLE,U
+        JMP     enemy_laser_sound
 
 update_bolts:
         LDU     #bolts
@@ -747,31 +1088,64 @@ bolt_update:
         DEC     BOLT_TTL,U
         LBEQ    bolt_update_next
         STU     <bolt_ptr
-bolt_move_axis MACRO
-        LDD     \1,U
-        ADDD    BOLT_VEL+\1,U
-        STD     \1,U
-        SUBD    <ship_pos+\1
-        STD     <ai_delta+\1
-        ENDM
-        bolt_move_axis 0
-        bolt_move_axis 2
-        bolt_move_axis 4
-        ; A segment can only intersect if its head is within the combined
-        ; projectile step, player step, and six-unit radius on all axes.
-        LDA     <ai_delta
-        ADDA    #20
-        CMPA    #40
-        LBHI    bolt_update_next
-        LDA     <ai_delta+2
-        ADDA    #20
-        CMPA    #40
-        LBHI    bolt_update_next
-        LDA     <ai_delta+4
-        ADDA    #20
-        CMPA    #40
-        LBHI    bolt_update_next
-        LDX     #ship_vel
+        TFR     U,X
+        LEAY    BOLT_VEL,U
+        PSHS    Y
+bolt_move_axis:
+        LDD     ,X
+        ADDD    ,Y++
+        STD     ,X++
+        CMPX    ,S
+        BLO     bolt_move_axis
+        LEAS    2,S
+        LDA     BOLT_SIDE,U
+        STA     <hud_value
+        TST     god_mode
+        BNE     bolt_objects
+        LDA     player_side
+        JSR     target_opposes
+        BEQ     bolt_objects
+        LDX     #ship_pos
+        LDY     #ship_vel
+        BSR     bolt_test
+        LBCC    bolt_player_impact
+bolt_objects:
+        LDX     #objects
+bolt_object:
+        LDA     OBJ_FLAGS,X
+        BITA    #INACTIVE+STATION
+        BNE     bolt_object_next
+        LDA     OBJ_SIDE,X
+        JSR     target_opposes
+        BEQ     bolt_object_next
+        PSHS    X
+        LEAY    OBJ_VEL,X
+        LEAX    OBJ_POS,X
+        BSR     bolt_test
+        PULS    X
+        BCS     bolt_object_next
+        CLR     BOLT_TTL,U
+        LBSR    damage_object
+        LBNE    bolt_update_next
+        JSR     explosion_sound
+        LBRA    bolt_update_next
+bolt_object_next:
+        LEAX    OBJ_SIZE,X
+        CMPX    #object_centers
+        BLO     bolt_object
+        LBRA    bolt_update_next
+
+; Test against position X and velocity Y, keeping the bolt in U.
+bolt_test:
+        PSHS    Y
+        TFR     X,Y
+        TFR     U,X
+        JSR     world_delta
+        LDY     #ai_delta
+        LDB     #20
+        JSR     hostile_box
+        PULS    X
+        LBHI    bolt_missed
         LDY     #bolt_vector
 bolt_half_axis:
         LDD     BOLT_VEL,U
@@ -780,7 +1154,7 @@ bolt_half_axis:
         RORB
         STD     ,Y++
         LEAU    2,U
-        CMPX    #ship_vel+6
+        CMPY    #bolt_vector+6
         BLO     bolt_half_axis
         LDA     #3              ; sample head, midpoint, and previous head
         STA     <bank_target
@@ -809,6 +1183,9 @@ bolt_hit_square:
         CMPX    #ai_delta+6
         BLO     bolt_hit_axis
         LDU     <bolt_ptr
+        ANDCC   #$FE
+        RTS
+bolt_player_impact:
         CLR     BOLT_TTL,U
         LEAY    BOLT_VEL,U
         LDX     #bolt_vector
@@ -829,10 +1206,15 @@ bolt_impact_velocity:
         BRA     bolt_impact_side
 bolt_impact_front:
         LDA     #3
-        BRA     bolt_impact_side
+bolt_impact_side:
+        STA     <shield_flash
+        JSR     combat_damage
+        TST     <hull_breach
+        BNE     bolt_update_done
+        BRA     bolt_no_hit
 bolt_rewind:
         DEC     <bank_target
-        BEQ     bolt_no_hit
+        BEQ     bolt_missed
         LDX     #ai_delta
         LDY     #bolt_vector
 bolt_rewind_axis:
@@ -841,12 +1223,11 @@ bolt_rewind_axis:
         STD     ,X++
         CMPX    #ai_delta+6
         BLO     bolt_rewind_axis
-        BRA     bolt_collision
-bolt_impact_side:
-        STA     <shield_flash
-        JSR     combat_damage
-        TST     <hull_breach
-        BNE     bolt_update_done
+        LBRA    bolt_collision
+bolt_missed:
+        LDU     <bolt_ptr
+        ORCC    #1
+        RTS
 bolt_no_hit:
         LDU     <bolt_ptr
 bolt_update_next:
@@ -857,29 +1238,35 @@ bolt_update_done:
         RTS
 
 ; Build both camera-space endpoints with the same pipeline used for meshes.
-; Extend the tail by up to two simulation steps in camera space. Computing
+; Extend the tail by up to three simulation steps in camera space. Computing
 ; it from the velocity avoids a discontinuity at a sector wrap.
 render_bolts:
         LDX     #bolts
 render_bolt:
         LDA     BOLT_TTL,X
         LBEQ    render_bolt_next
-        CMPA    #BOLT_LIFE
-        LBEQ    render_bolt_next
         STX     <bolt_ptr
+        NEGA
+        ADDA    #BOLT_LIFE
+        CMPA    #3
+        BLS     bolt_store_age
+        LDA     #3
+bolt_store_age:
         STA     <bank_target
         LDY     #bolt_vector
-        JSR     relative_vector
+        JSR     render_relative
         LDX     #camera_matrix
         LDU     #bolt_camera
         JSR     transform_q4_words
         LDD     4,U
-        CMPD    #(NEAR_Z-28)*16
-        BLT     render_bolt_reload
+        CMPD    #(NEAR_Z-42)*16
+        LBLT    render_bolt_reload
         TFR     U,X
         JSR     load_project_center
         LDU     #spark_head
         JSR     store_vertex
+        TST     <bank_target
+        BEQ     bolt_muzzle_head
         LDX     <bolt_ptr
         LEAX    BOLT_VEL,X
         LDY     #bolt_vector
@@ -896,16 +1283,17 @@ bolt_render_velocity:
         LDY     #spark_head+VERT_CAM
         LDX     #project_vec
 bolt_tail_axis:
-        LDD     ,U++
+        LEAU    2,U
+        LDA     <bank_target
+        STA     <mul_hi
+        ; mul_word_u8 returns the middle word and the low product byte.
+        LDD     -2,U
+        JSR     mul_word_u8
+        TFR     B,A
+        LDB     <mul_lo
         ASLB
         ROLA
         STD     ,X
-        LDA     <bank_target
-        CMPA    #BOLT_LIFE-1
-        BEQ     bolt_tail_subtract
-        ASL     1,X
-        ROL     ,X
-bolt_tail_subtract:
         LDD     ,Y++
         SUBD    ,X
         STD     ,X++
@@ -916,6 +1304,39 @@ bolt_tail_subtract:
         LDY     #spark_head
         LDU     #spark_tail
         JSR     draw_projected_edge
+        LDA     <bank_target
+        DECA
+        BNE     render_bolt_reload
+        LDU     #spark_tail
+        BRA     bolt_draw_muzzle
+bolt_muzzle_head:
+        LDU     #spark_head
+bolt_draw_muzzle:
+        LDA     VERT_STATUS,U
+        CMPA    #1
+        BNE     render_bolt_reload
+        LDA     1,U
+        SUBA    #3
+        CMPA    #249
+        BHI     render_bolt_reload
+        LDB     3,U
+        ADDB    #3
+        CMPB    <view_h
+        BHS     render_bolt_reload
+        SUBB    #6
+        BCS     render_bolt_reload
+        STD     <draw_x1
+        ADDD    #6*256+6
+        STD     <draw_x2
+        PSHS    D
+        JSR     clip_packed_line
+        PULS    D
+        SUBA    #6
+        STD     <draw_x1
+        ADDA    #6
+        SUBB    #6
+        STD     <draw_x2
+        JSR     clip_packed_line
 render_bolt_reload:
         LDX     <bolt_ptr
 render_bolt_next:
@@ -930,148 +1351,33 @@ laser_fire:
         LDX     <lock_ptr
         LDA     #3
         STA     <hit_flash
-        DEC     OBJ_HP,X
+        BSR     damage_object
         BNE     laser_hit
-        LDA     #HOSTILE+EXPLODING
-        STA     OBJ_FLAGS,X
-        LDA     #EXPL_FRAMES
-        STA     OBJ_RESPAWN,X
         LDD     <kills
         ADDD    #1
         STD     <kills
         CLR     <target_lock
-        LDD     #$7FFF
-        STD     <lock_depth
-        LDU     #objects+OBJ_SIZE*2
-        CMPX    #objects
-        BEQ     laser_other_hostile
-        LDU     #objects
-laser_other_hostile:
-        LDA     OBJ_FLAGS,U
-        BITA    #EXPLODING+RESPAWNING
-        BNE     laser_kill_sound
-        LDX     #object_centers
-        CMPU    #objects
-        BEQ     laser_other_center
-        LEAX    12,X
-laser_other_center:
-        JSR     combat_lock
-laser_kill_sound:
         JMP     explosion_sound
+
+damage_object:
+        TST     OBJ_HP,X
+        BEQ     object_destroyed
+        DEC     OBJ_HP,X
+        BNE     object_damaged
+object_destroyed:
+        LDA     OBJ_FLAGS,X
+        ORA     #EXPLODING
+        STA     OBJ_FLAGS,X
+        LDA     #EXPL_FRAMES
+        STA     OBJ_RESPAWN,X
+        CLRA
+object_damaged:
+        RTS
 laser_hit:
         JMP     hit_sound
 laser_miss:
         JMP     laser_sound
 
-render_combat_flash:
-        TST     <hull_breach
-        BNE     render_breach
-        LDA     <shield_flash
-        BEQ     render_hit_flash
-        BMI     render_aft_impact
-        LDD     #116*256+3
-        LDX     #140*256+3
-        BRA     render_shield_impact
-render_aft_impact:
-        LDD     #116*256+(VIEW_H-4)
-        LDX     #140*256+(VIEW_H-4)
-render_shield_impact:
-        STD     <draw_x1
-        STX     <draw_x2
-        JSR     draw_hline
-render_hit_flash:
-        TST     <hit_flash
-        BEQ     combat_flash_done
-        LDD     #(CX-4)*256+(CY-4)
-        STD     <draw_x1
-        LDD     #(CX+4)*256+(CY+4)
-        STD     <draw_x2
-        JSR     draw_line
-        LDD     #(CX-4)*256+(CY+4)
-        STD     <draw_x1
-        LDD     #(CX+4)*256+(CY-4)
-        STD     <draw_x2
-        JMP     draw_line
-render_breach:
-        LDD     #26*256+18
-        STD     <draw_x1
-        LDD     #229*256+125
-        STD     <draw_x2
-        JSR     draw_line
-        LDD     #229*256+18
-        STD     <draw_x1
-        LDD     #26*256+125
-        STD     <draw_x2
-        JMP     draw_line
-combat_flash_done:
-        RTS
-
-; A fixed world-space burst. Each streak's head and tail move at the same
-; rate, with a six-frame lag at the tail. Both use the normal edge pipeline.
-render_explosion:
-        LDD     4,X
-        CMPD    #(NEAR_Z-30)*16
-        BLT     combat_flash_done
-        JSR     load_project_center
-        LDD     <project_vec
-        STD     <spark_origin
-        LDD     <project_vec+2
-        STD     <spark_origin+2
-        LDD     <project_vec+4
-        STD     <spark_origin+4
-        LDA     #EXPL_FRAMES+2
-        SUBA    OBJ_RESPAWN,Y
-        STA     <spark_age
-        LDX     #spark_directions
-        STX     <spark_ptr
-explosion_streak:
-        LDY     <spark_ptr
-        LDX     #camera_matrix_q7
-        LDU     #spark_direction
-explosion_axis:
-        JSR     dot3
-        STD     ,U++
-        LEAX    3,X
-        CMPU    #spark_direction+6
-        BLO     explosion_axis
-        LDA     <spark_age
-        BSR     spark_endpoint
-        LDU     #spark_head
-        JSR     store_vertex
-        LDA     <spark_age
-        SUBA    #6
-        BCC     explosion_tail
-        CLRA
-explosion_tail:
-        BSR     spark_endpoint
-        LDU     #spark_tail
-        JSR     store_vertex
-        LDY     #spark_head
-        LDU     #spark_tail
-        JSR     draw_projected_edge
-        LDX     <spark_ptr
-        LEAX    3,X
-        STX     <spark_ptr
-        CMPX    #spark_directions_end
-        BLO     explosion_streak
-        RTS
-
-spark_endpoint:
-        STA     <mul_hi
-        LDX     #spark_origin
-        LDY     #spark_direction
-        LDU     #project_vec
-spark_axis:
-        LDD     ,Y++
-        JSR     mul_word_u8
-        ADDD    ,X++
-        STD     ,U++
-        CMPX    #spark_origin+6
-        BLO     spark_axis
-        RTS
-
-spark_directions:
-        FCB -38,-35,-17,31,-36,21,-41,35,14,34,39,-20
-        FCB 0,55,10,4,-55,-15,-49,1,22,50,6,17
-        FCB -24,-11,46,20,15,-48
-spark_directions_end:
+        IF COLD_PASS
+        INCLUDE "combat_effects.asm"
+        ENDC

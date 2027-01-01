@@ -1,4 +1,7 @@
         INCLUDE "equates.asm"
+HOT_PASS        SET 1
+COLD_PASS       SET 1-TARGET_COCO3
+ASSET_PASS      SET 1-TARGET_COCO3
         ORG $C000
 entry:
         ORCC    #$50
@@ -11,14 +14,18 @@ clear_ram:
         STD     ,X++
         CMPX    #$4000
         BLO     clear_ram
+        JSR     platform_init
+        IF TARGET_COCO3
+        JSR     install_bank1
+        ENDC
         JSR     init_hardware
         LDD     #FB0
         STD     <front_buf
         LDD     #FB1
         STD     <back_buf
+        JSR     init_reciprocals
         JSR     disk_init
         JSR     scene_init
-        JSR     cockpit_init
         JSR     init_video
         JSR     install_irq
         ANDCC   #$EF
@@ -62,16 +69,28 @@ init_hardware:
         STA     PIA1_CB
         RTS
 
+        IF TARGET_COCO3
+        INCLUDE "platform_coco3.asm"
+        ELSE
+        INCLUDE "platform_coco2.asm"
+        ENDC
         INCLUDE "video.asm"
         INCLUDE "irq.asm"
         INCLUDE "draw.asm"
         INCLUDE "input.asm"
         INCLUDE "sound.asm"
         INCLUDE "disk.asm"
+        IF COLD_PASS
+        INCLUDE "scenario.asm"
+        ENDC
         INCLUDE "math3d.asm"
         INCLUDE "scene.asm"
+        INCLUDE "celestials.asm"
         INCLUDE "models.asm"
         INCLUDE "cockpit.asm"
         INCLUDE "tables.asm"
 rom_end:
+        IF TARGET_COCO3
+        INCLUDE "bank1.asm"
+        ENDC
         END entry

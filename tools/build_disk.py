@@ -4,12 +4,13 @@ import argparse
 from pathlib import Path
 from struct import pack
 
-from gen_assets import SHIPS, mesh_records
+from gen_assets import SHIPS, detailed_mesh_records, hull_descriptor
 
 SECTOR_SIZE = 256
 SECTORS_PER_TRACK = 18
 TRACKS = 35
 MESH_TRACK, MESH_SECTOR = 1, 2
+SCENARIO_TRACK, SCENARIO_SECTOR = 2, 1
 SAVE_TRACK, SAVE_SECTOR = 34, 1
 
 
@@ -18,7 +19,7 @@ def mesh_pack():
     directory = bytearray()
     offset = 8 + 6 * len(SHIPS)
     for hull_id, ship in enumerate(SHIPS.values()):
-        vertices, planes, edges = mesh_records(ship["label"], ship["vertices"])
+        vertices, planes, edges, details = detailed_mesh_records(ship)
         record = bytearray((len(vertices), len(planes), len(edges)))
         for vertex in vertices:
             record.extend(pack(">bbb", *vertex))
@@ -26,18 +27,34 @@ def mesh_pack():
             record.extend(pack(">bbbh", *plane))
         for edge in edges:
             record.extend(bytes(edge))
+        record.append(len(details))
+        for detail in details:
+            record.extend(bytes(detail))
+        record.extend(hull_descriptor(ship))
         directory.extend(pack(">BBHH", hull_id, 0, offset, len(record)))
         payload.extend(record)
         offset += len(record)
-    return pack(">4sBBH", b"RRM1", len(SHIPS), 0, offset) + directory + payload
+    return pack(">4sBBH", b"RRM3", len(SHIPS), 0, offset) + directory + payload
 
 
-def starter_save():
+def starter_save(day=0, minute=0):
     # Adder, forward Pulse Laser, 600 credits and zero kills.
     data = bytearray(pack(">4sBIHBBB16B5b", b"CMDR", 1, 600, 0, 1, 1, 0,
                           *([0] * 16), *([0] * 5)))
+    if not 0 <= minute < 1440:
+        raise ValueError("Minute of day must be in 0..1439")
+    data.extend(pack(">HH", day, minute))
     data.extend(bytes(SECTOR_SIZE - 2 - len(data)))
     return data + pack(">H", sum(data) & 0xFFFF)
+
+
+def inactive_scenario():
+    data = bytearray(SECTOR_SIZE)
+    data[:8] = pack(">4sBBBB", b"RRSN", 1, 0, 0xFF, 1)
+    for slot in range(3):
+        data[16 + slot * 16] = 0xFF
+    data[-2:] = pack(">H", sum(data) & 0xFFFF)
+    return data
 
 
 def build_disk(path):
@@ -55,6 +72,7 @@ def build_disk(path):
                   SAVE_TRACK, SAVE_SECTOR, len(meshes), sum(meshes) & 0xFFFF)
     put(1, 1, header)
     put(MESH_TRACK, MESH_SECTOR, meshes)
+    put(SCENARIO_TRACK, SCENARIO_SECTOR, inactive_scenario())
     put(SAVE_TRACK, SAVE_SECTOR, starter_save())
     path.write_bytes(image)
     print(f"Wrote {path.name} ({len(image)} bytes), 11 hulls ({len(meshes)} bytes, {sectors} sectors)")

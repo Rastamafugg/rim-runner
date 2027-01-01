@@ -14,6 +14,7 @@ local function r16(name) return memory:read_u16(assert(sym[name], name)) end
 local function w8(name, value) memory:write_u8(assert(sym[name], name), value) end
 local function w16(address, value) memory:write_u16(address, value % 65536) end
 local function signed(word) return word < 32768 and word or word - 65536 end
+local function signed_byte(byte) return byte < 128 and byte or byte - 256 end
 local function delta(a, b) return (b - a) % 65536 end
 
 local function key(row, mask, down)
@@ -73,9 +74,9 @@ local function place(object, x, y, z, hp, cooldown)
     memory:write_u8(object + sym.OBJ_RESPAWN, 0)
 end
 
-local function point_at_player(object)
+local function point_at_player(object, lateral_offset)
     local p = position(object + sym.OBJ_POS)
-    local x, y, z = -p[1], -p[2], -p[3]
+    local x, y, z = (lateral_offset or 0)*256 - p[1], -p[2], -p[3]
     local length = math.sqrt(x*x + y*y + z*z)
     x, y, z = x/length, y/length, z/length
     local horizontal = math.sqrt(x*x + z*z)
@@ -84,6 +85,14 @@ local function point_at_player(object)
     for i, value in ipairs(axes) do
         w16(object + sym.OBJ_MATRIX + 2*(i-1), math.floor(value*16384 + 0.5))
     end
+end
+
+local function nose_velocity(object)
+    local v = position(object + sym.OBJ_VEL)
+    local m = basis(object + sym.OBJ_MATRIX)
+    local magnitude = math.sqrt(v[1]^2 + v[2]^2 + v[3]^2)
+    if magnitude == 0 then return 0 end
+    return (m[7]*v[1] + m[8]*v[2] + m[9]*v[3]) / (16384 * magnitude)
 end
 
 local function heading_alignment(object)
@@ -103,7 +112,7 @@ local function live_bolts()
 end
 
 local function pixel(x, y)
-    if x < 0 or x > 255 or y < 0 or y >= sym.VIEW_H then return false end
+    if x < 0 or x > 255 or y < 0 or y >= 192 then return false end
     return memory:read_u8(r16("back_buf") + 32*y + x//8) & (0x80 >> (x%8)) ~= 0
 end
 
@@ -126,24 +135,39 @@ local function check(ok, message)
     if not ok then failures[#failures + 1] = message end
 end
 
+local function q8_long(address)
+    local value = memory:read_u8(address) * 65536 + memory:read_u16(address+1)
+    return (value >= 0x800000 and value-0x1000000 or value) / 256
+end
+
 local function verify_celestials()
-    local player = position(sym.ship_pos)
-    local bodies = {{-85, -43, 117, 20}, {-116, -28, 122, 6}, {88, 48, 124, 10}}
-    for i, body in ipairs(bodies) do
-        local x, y, z = body[1] - player[1]/256, body[2] - player[2]/256, body[3] - player[3]/256
-        local cx = math.floor(sym.CX + 100*x/z + 0.5)
-        local cy = math.floor(sym.CY - 100*y/z + 0.5)
-        local r = math.max(4, math.floor(100*body[4]/z + 0.5))
-        check(nearby_pixel(cx+r, cy) and nearby_pixel(cx-r, cy) and
-              nearby_pixel(cx, cy+r) and nearby_pixel(cx, cy-r),
-              "celestial outline not in framebuffer for body " .. i)
-        if i == 1 then
-            check(pixel(cx, cy+r//4), "planet equator missing")
-        elseif i == 3 then
-            check(nearby_pixel(cx+r+5, cy) and nearby_pixel(cx-r-5, cy) and
-                  nearby_pixel(cx, cy+r+5) and nearby_pixel(cx, cy-r-5), "sun flares missing")
+    local suns, planets, moons = 0, 0, 0
+    for i = 0, sym.N_BODIES-1 do
+        local body = sym.celestial_bodies + i * sym.BODY_SIZE
+        local kind = memory:read_u8(body + sym.BODY_KIND)
+        if kind ~= 0 then
+            local x = q8_long(body) - q8_long(sym.system_pos)
+            local y = q8_long(body+3) - q8_long(sym.system_pos+3)
+            local z = q8_long(body+6) - q8_long(sym.system_pos+6)
+            local cx = math.floor(sym.CX + 100*x/z + 0.5)
+            local cy = math.floor(sym.CY - 100*y/z + 0.5)
+            local r = math.max(2, math.floor(100*memory:read_u16(body+sym.BODY_RADIUS)/z + 0.5))
+            check(nearby_pixel(cx+r, cy) and nearby_pixel(cx-r, cy) and
+                  nearby_pixel(cx, cy+r) and nearby_pixel(cx, cy-r),
+                  "celestial outline not in framebuffer for body " .. i)
+            if kind == sym.BODY_SUN then
+                suns = suns + 1
+                check(nearby_pixel(cx+r+5, cy) and nearby_pixel(cx-r-5, cy) and
+                      nearby_pixel(cx, cy+r+5) and nearby_pixel(cx, cy-r-5), "sun flares missing")
+            elseif kind == sym.BODY_PLANET then
+                planets = planets + 1
+                check(nearby_pixel(cx, cy+r//4), "planet chord missing")
+            else
+                moons = moons + 1
+            end
         end
     end
+    check(suns == 2 and planets == 2 and moons == 1, "wrong opening orbital layout")
 end
 
 -- Verify the actual 32 pixels in the rendered back buffer, which is the next
@@ -188,6 +212,7 @@ local saw_controls, lock_seen, hit_seen = 0, false, false
 local kill_start, explosion_steps, near_count, forward_width, aft_width
 local respawned, recharged, reset_seen
 local phase_start, start_heading, heading_seen, bank_seen, peel_seen
+local dust_start, turn_start, collision_depth, rear_before, key_frame
 local front_slot, front_head, aft_slot
 local front_hit, aft_hit, streak_seen, dodge_seen = false, false, false, false
 local dac_writes, frame_samples = 0, 0
@@ -195,9 +220,71 @@ local dac_tap = memory:install_write_tap(0xFF20, 0xFF20, "sample_dac", function(
     dac_writes = dac_writes + 1
 end)
 
+local composed_objects = {}
+local last_matrix_byte = sym.combined_matrix + 17
+local matrix_tap = memory:install_write_tap(last_matrix_byte, last_matrix_byte, "verify_model_view",
+    function(_, low_byte)
+        local object = r16("object_ptr")
+        if object ~= cobra and object ~= station and object ~= viper or composed_objects[object] then return end
+        local model = basis(object + sym.OBJ_MATRIX)
+        local camera = basis(sym.camera_matrix)
+        local combined = basis(sym.combined_matrix)
+        combined[9] = signed(memory:read_u8(last_matrix_byte-1)*256 + low_byte)
+        for i = 0, 2 do
+            for j = 0, 2 do
+                local dot = 0
+                for axis = 1, 3 do dot = dot + camera[3*i+axis]*model[3*j+axis] end
+                check(combined[3*i+j+1] == (dot+8192)//16384,
+                    string.format("$%04X matrix [%d,%d]: got %d, expected %d",
+                        object, i, j, combined[3*i+j+1], (dot+8192)//16384))
+            end
+        end
+        composed_objects[object] = true
+    end)
+
 local function queue_snapshot(name)
     snapshots[#snapshots + 1] = {name, r16("frame_count")}
 end
+
+local detail_reads, detail_taps = {}, {}
+local detail_models = {"cobra_mesh", "station_mesh", "viper_mesh"}
+for _, name in ipairs(detail_models) do
+    local mesh = sym[name]
+    local first = mesh + 3 + 3*memory:read_u8(mesh) + 5*memory:read_u8(mesh+1) + 4*memory:read_u8(mesh+2)
+    local count = memory:read_u8(first)
+    detail_taps[#detail_taps+1] = memory:install_read_tap(first+1, first+3*count, name .. "_details",
+        function(address)
+            local pc = cpu.state.PC.value
+            local model = detail_reads[name]
+            if model and pc >= sym.cache_visible_edge and pc < sym.mark_next and (address-first)%3 == 1 then
+                model[memory:read_u8(address+2)] = true
+            end
+        end)
+end
+
+local function setup_details(nose_visible)
+    local direction = nose_visible and -1 or 1
+    local cant = 9830
+    local level = 13107
+    local function pose(object, heading)
+        local m = {heading*16384, 0, 0, 0, level, -cant, 0, cant*heading, level*heading}
+        for i, element in ipairs(m) do w16(object + sym.OBJ_MATRIX + 2*(i-1), element) end
+    end
+    put_position(sym.ship_pos, 0, 0, 0)
+    place(cobra, -16, -6, 48, 2, 120)
+    place(viper, 22, 11, 49, 2, 120)
+    pose(cobra, direction)
+    pose(viper, direction)
+    put_position(station+sym.OBJ_POS, -62, 22, 80)
+    identity(station + sym.OBJ_MATRIX)
+    w16(station+sym.OBJ_MATRIX, direction*16384)
+    w16(station+sym.OBJ_MATRIX+16, direction*16384)
+    for _, name in ipairs(detail_models) do detail_reads[name] = {} end
+    w8("lod_level", 1)
+end
+
+local verify_docking = assert(loadfile(assert(os.getenv("RIMRUNNER_VERIFY_DOCKING"))))()
+local dock_step
 
 local function verify_sort()
     local previous = 32767
@@ -230,6 +317,13 @@ local function on_publish()
         check(r8("scanner_contacts") == 3, "boot scanner has fewer than three contacts")
         check(r8("shield_fwd") == 32 and r8("shield_aft") == 32, "boot shields are not full")
         check(bar_width(169) == 32 and bar_width(179) == 32, "boot shield pixels are not full")
+        check(r8("hw_flags") == 0 and r8("lod_level") == 0, "Incorrect stock hardware flags or LOD")
+        check(r8("easy_mode") == 0 and r8("roll_rate") == 0 and r16("dock_count") == 0,
+              "Incorrect initial difficulty, rate, or dock tally")
+        local forward = basis(station+sym.OBJ_MATRIX)
+        local p = position(station+sym.OBJ_POS)
+        check(-(p[1]*forward[7] + p[2]*forward[8] + p[3]*forward[9]) >
+              0.99*16384*math.sqrt(p[1]^2+p[2]^2+p[3]^2), "Spawn does not face the docking corridor")
         verify_celestials()
         queue_snapshot("verify_boot.png")
         start_position = position(sym.ship_pos)
@@ -250,18 +344,16 @@ local function on_publish()
             local station_basis = basis(station + sym.OBJ_MATRIX)
             check(different(start_station, station_basis), "station did not rotate")
             for i = 7, 9 do
-                check(math.abs(start_station[i] - station_basis[i]) < 8, "station moved its local Z axis")
+                check(start_station[i] == station_basis[i], "station moved its local Z axis")
             end
             queue_snapshot("verify_flight.png")
             flight_keys(false)
         end
         for _, object in ipairs({cobra, viper}) do
+            local agreement = nose_velocity(object)
+            check(agreement > 0.999, "fighter velocity drifted away from its nose")
             if attr(object, "OBJ_FLAGS") & sym.PEELING ~= 0 then
-                local v = position(object + sym.OBJ_VEL)
-                local m = basis(object + sym.OBJ_MATRIX)
-                local agreement = (m[7]*v[1] + m[8]*v[2] + m[9]*v[3]) /
-                    (16384 * math.sqrt(v[1]*v[1] + v[2]*v[2] + v[3]*v[3]))
-                peel_seen = peel_seen or agreement > 0.95
+                peel_seen = peel_seen or agreement > 0.997
             end
         end
         if not fps then return end
@@ -269,6 +361,8 @@ local function on_publish()
 
         -- Set reproducible encounters at publication. All combat transitions
         -- after each setup are performed by the cartridge CPU.
+        w8("roll_rate", 0)
+        w8("pitch_rate", 0)
         identity(sym.camera_matrix)
         w8("camera_dirty", 0x80)
         put_position(sym.ship_pos, 0, 0, 0)
@@ -324,8 +418,8 @@ local function on_publish()
                 and position(cobra + sym.OBJ_POS)[3] > 0
             check(respawned, "hostile failed to respawn ahead")
             check(explosion_steps == sym.EXPL_FRAMES, "explosion has incorrect duration")
-            place(cobra, -22, 4, 62, 2, 1)
-            point_at_player(cobra)
+            place(cobra, -22, 4, 66, 2, 1)
+            point_at_player(cobra, 4) -- offset the shot within the shield to expose its streak
             place(viper, 10, -2, -61, 2, 1)
             point_at_player(viper)
             w8("shield_fwd", 32)
@@ -335,17 +429,24 @@ local function on_publish()
     elseif phase == "spawn" then
         local live = live_bolts()
         check(#live == 2, "aligned hostiles did not spawn two bolts")
+        check(frame_samples >= 28, "enemy fire did not emit the DAC chirps")
+        local x = signed(memory:read_u16(sym.spark_head))
+        local y = signed(memory:read_u16(sym.spark_head+2))
+        check(pixel(x-3, y-3) and pixel(x+3, y-3), "gun port muzzle flash missing")
+        queue_snapshot("verify_muzzle.png")
         front_slot, aft_slot = live[1], live[2]
         if not aft_slot then phase = "report"; return end
         front_head = position(front_slot)
         for i, object in ipairs({cobra, viper}) do
             local origin = position(object + sym.OBJ_POS)
             local muzzle = position(live[i])
+            local velocity = position(live[i] + sym.BOLT_VEL)
             local matrix = basis(object + sym.OBJ_MATRIX)
             local nose = i == 1 and 20 or 22
             for axis = 1, 3 do
                 check(math.abs(muzzle[axis] - origin[axis] - nose*256*matrix[axis+6]/16384) < 2,
                       "bolt did not start on the model nose")
+                check(velocity[axis] == matrix[axis+6] // 8, "bolt did not follow the nose axis")
             end
         end
         check(r8("shield_fwd") == 32 and r8("shield_aft") == 32, "spawn instantly damaged shields")
@@ -356,7 +457,7 @@ local function on_publish()
         if not streak_seen and memory:read_u8(front_slot + sym.BOLT_TTL) > 0 then
             local last = front_head
             local ttl = memory:read_u8(front_slot + sym.BOLT_TTL)
-            local tail_steps = math.min(2, sym.BOLT_LIFE - ttl)
+            local tail_steps = math.min(3, sym.BOLT_LIFE - ttl)
             for axis = 1, 3 do
                 check(head[axis] - last[axis] == velocity[axis], "bolt did not advance in world coordinates")
             end
@@ -421,7 +522,7 @@ local function on_publish()
         local intercept_x = head[1] - head[3]*vel[1]/vel[3]
         -- Slide and accelerate in reverse to move away from the shot's path.
         local right = intercept_x < 0
-        key(1, right and 0x10 or 0x04, true) -- L or J
+        key(1, right and 0x10 or 0x20, true) -- L or M
         key(1, 0x02, true) -- I
         front_head = {position(sym.ship_pos), right}
         w8("throttle", 252)
@@ -429,10 +530,14 @@ local function on_publish()
         phase = "dodge"
     elseif phase == "dodge" then
         if #live_bolts() > 0 then return end
-        key(1, front_head[2] and 0x10 or 0x04, false)
+        key(1, front_head[2] and 0x10 or 0x20, false)
         key(1, 0x02, false)
         dodge_seen = different(front_head[1], position(sym.ship_pos)) and r8("shield_fwd") == 32
         check(dodge_seen, "player slide did not dodge an in-flight bolt")
+        w8("throttle", 0)
+        phase = "dodge_release"
+    elseif phase == "dodge_release" then
+        -- Wait for the released strafe keys to clear the projectile lead.
         put_position(sym.ship_pos, 0, 0, 0)
         w8("throttle", 0)
         place(cobra, 7, 0, 56, 2, 1)
@@ -455,7 +560,181 @@ local function on_publish()
         reset_seen = r8("shield_fwd") == 32 and r8("shield_aft") == 32
             and r8("scanner_contacts") == 3 and delta(kill_start, r16("kills")) == 1
         check(reset_seen, "breach reset did not restore the arena and preserve the tally")
-        phase = "report"
+        w16(sym.game_minute, 0)
+        w8("impulse_status", 0)
+        key(1, 0x04, true) -- J from the opening arena
+        key_frame = updates
+        phase = "boot_impulse"
+    elseif phase == "boot_impulse" then
+        if r8("impulse_frames") == 0 and updates < key_frame+4 then return end
+        check(r8("impulse_status") == 3 and r8("impulse_frames") == 6, "Opening arena blocked impulse")
+        check(frame_samples >= 49, "Impulse sweep was not sent to the DAC")
+        check(r16("game_minute") == 90, "Opening impulse charged incorrect time")
+        for _, object in ipairs({cobra, viper}) do
+            local p = position(object + sym.OBJ_POS)
+            local player = position(sym.ship_pos)
+            check(math.abs(signed(delta(p[3], player[3]))) > 94*256, "Impulse left a hostile in the local bubble")
+        end
+        queue_snapshot("verify_impulse.png")
+        key(1, 0x04, false)
+        key(6, 0x80, true) -- Shift
+        key_frame = updates
+        phase = "shift_hold"
+    elseif phase == "shift_hold" then
+        if updates < key_frame+2 then return end
+        check(r8("yaw_mode") == 0, "Shift toggled before release")
+        key(6, 0x80, false)
+        key_frame = updates
+        phase = "shift_release"
+    elseif phase == "shift_release" then
+        if r8("yaw_mode") == 0 and updates < key_frame+4 then return end
+        check(r8("yaw_mode") == 1 and pixel(62, 172), "Shift release did not enable the yaw marker")
+        turn_start = basis(sym.camera_matrix)
+        key(0, 0x10, true) -- D
+        key_frame = updates
+        phase = "yaw_control"
+    elseif phase == "yaw_control" then
+        local basis_now = basis(sym.camera_matrix)
+        if not different(basis_now, turn_start) and updates < key_frame+4 then return end
+        check(math.abs(basis_now[7]-turn_start[7]) > 800 and basis_now[2] == turn_start[2],
+              "D did not yaw in yaw mode")
+        key(0, 0x10, false)
+        key(6, 0x80, true)
+        key(5, 0x08, true) -- semicolon
+        key_frame = updates
+        phase = "plus_hold"
+    elseif phase == "plus_hold" then
+        if updates < key_frame+4 then return end
+        check(r8("throttle") > 1, "Shift-semicolon did not increase throttle")
+        key(5, 0x08, false)
+        phase = "plus_release_semi"
+    elseif phase == "plus_release_semi" then
+        key(6, 0x80, false)
+        phase = "plus_release_shift"
+    elseif phase == "plus_release_shift" then
+        check(r8("yaw_mode") == 1, "Shift-semicolon changed yaw mode")
+        key(6, 0x80, true)
+        key_frame = updates
+        phase = "roll_switch"
+    elseif phase == "roll_switch" then
+        if updates < key_frame+2 then return end
+        key(6, 0x80, false)
+        key_frame = updates
+        phase = "roll_ready"
+    elseif phase == "roll_ready" then
+        if r8("yaw_mode") ~= 0 and updates < key_frame+4 then return end
+        check(r8("yaw_mode") == 0 and not pixel(62, 172), "Roll mode left a stale yaw marker")
+        turn_start = basis(sym.camera_matrix)
+        key(0, 0x10, true)
+        key_frame = updates
+        phase = "roll_control"
+    elseif phase == "roll_control" then
+        if updates < key_frame+5 then return end
+        local basis_now = basis(sym.camera_matrix)
+        check(different(basis_now, turn_start) and
+              math.abs(basis_now[7]-turn_start[7]) <= 4,
+              "D did not roll in roll mode")
+        key(0, 0x10, false)
+        identity(sym.camera_matrix)
+        w8("camera_dirty", 0x80)
+        w8("roll_rate", 0)
+        w8("throttle", 4)
+        dust_start = {}
+        for i = 0, sym.DUST_COUNT-1 do
+            dust_start[i] = memory:read_u8(sym.dust_particles+i*sym.DUST_SIZE+2)
+        end
+        phase = "dust"
+    elseif phase == "dust" then
+        local moving = 0
+        for i = 0, sym.DUST_COUNT-1 do
+            local depth = memory:read_u8(sym.dust_particles+i*sym.DUST_SIZE+2)
+            if depth == dust_start[i]-4 then moving = moving + 1 end
+        end
+        check(moving >= 4, "Foreground dust did not flow with forward thrust")
+        local p = position(sym.ship_pos)
+        put_position(station+sym.OBJ_POS, p[1]/256, p[2]/256, p[3]/256+20)
+        collision_depth = p[3]+20*256
+        rear_before = r8("shield_aft")
+        w8("throttle", 0)
+        phase = "collision"
+    elseif phase == "collision" then
+        check(r8("shield_fwd") == 20 and r8("shield_aft") == rear_before, "Collision damaged the wrong shield")
+        check(r8("impact_frames") == 5 and frame_samples >= 30, "Collision feedback timer or hull thud missing")
+        check(pixel(8,10) and pixel(247,10) and pixel(8,133) and pixel(247,133), "Collision corners missing")
+        check(math.abs(collision_depth-position(sym.ship_pos)[3]) > 25*256, "Station collision did not separate")
+        queue_snapshot("verify_collision.png")
+        key(1, 0x04, true)
+        key_frame = updates
+        phase = "blocked_impulse"
+    elseif phase == "blocked_impulse" then
+        if r8("impulse_frames") == 0 and updates < key_frame+4 then return end
+        check(r8("impulse_status") == 1 and r8("impulse_frames") == 6, "Mass lock feedback timer missing")
+        check(frame_samples >= 23 and pixel(sym.CX-10,sym.CY-10) and pixel(sym.CX+10,sym.CY+10),
+              "Mass lock buzz or reticle flash missing")
+        queue_snapshot("verify_mass_lock.png")
+        key(1, 0x04, false)
+        setup_details(true)
+        phase = "details_front"
+    elseif phase == "details_front" then
+        check(detail_reads.station_mesh[5], "Coriolis docking bay face was not visible")
+        for _, name in ipairs({"cobra_mesh", "viper_mesh"}) do
+            local seen = detail_reads[name]
+            check(seen[4] and seen[255] and not seen[3], name .. " front canopy, barrel, or exhaust culling")
+        end
+        queue_snapshot("verify_details_front.png")
+        setup_details(false)
+        phase = "details_rear"
+    elseif phase == "details_rear" then
+        check(not detail_reads.station_mesh[5], "Coriolis docking slot was drawn from behind")
+        for _, name in ipairs({"cobra_mesh", "viper_mesh"}) do
+            check(detail_reads[name][3], name .. " rear exhausts did not draw")
+        end
+        queue_snapshot("verify_details_rear.png")
+        w8("throttle", 0)
+        w8("roll_rate", 0)
+        w8("pitch_rate", 0)
+        key(0, 0x10, true) -- D
+        key(2, 0x80, true) -- W
+        key_frame = updates
+        key(0, 0x40, true) -- F is ignored on Normal
+        rear_before = nil
+        phase = "rate_ramp"
+    elseif phase == "rate_ramp" then
+        if rear_before == nil then
+            if r8("keys") & 9 ~= 9 or r8("engine_key_latch") & sym.FINE_ROLL_KEY == 0 then return end
+            key_frame, rear_before = updates-1, (r8("flight_step")-1) % 256
+        end
+        local period = sym.TURN_RAMP_MASK + 1
+        local ramp = math.min(((rear_before+1) % period + updates-key_frame)//period, sym.MAX_TURN_RATE)
+        check(signed_byte(r8("roll_rate")) == -ramp and r8("pitch_rate") == ramp,
+              string.format("Normal ramp: frame %d, step %d, keys $%02x, wanted %d, roll %d, pitch %d", updates-key_frame, r8("flight_step"), r8("keys"), ramp, signed_byte(r8("roll_rate")), r8("pitch_rate")))
+        if updates < key_frame + period*sym.MAX_TURN_RATE then return end
+        key(0, 0x10, false)
+        key(0, 0x40, false)
+        key(2, 0x80, false)
+        rear_before = nil
+        phase = "rate_damp"
+    elseif phase == "rate_damp" then
+        if rear_before == nil then
+            if r8("keys") & 9 ~= 0 then return end
+            key_frame, rear_before = updates-1, (r8("flight_step")-1) % 256
+        end
+        local period = sym.TURN_DAMP_MASK + 1
+        local rate = math.max(0, sym.MAX_TURN_RATE - ((rear_before % period + updates-key_frame)//period))
+        check(signed_byte(r8("roll_rate")) == -rate and r8("pitch_rate") == rate,
+              string.format("Damp: frame %d, step %d, keys $%02x, wanted %d, roll %d, pitch %d", updates-key_frame, r8("flight_step"), r8("keys"), rate, signed_byte(r8("roll_rate")), r8("pitch_rate")))
+        if updates < key_frame + period*sym.MAX_TURN_RATE then return end
+        dock_step = verify_docking(memory, sym, key, function(easy)
+            check(pixel(36,172) == easy and pixel(37,173) == easy, "Difficulty marker did not follow R")
+            check(frame_samples >= 9, "Difficulty toggle click missing")
+        end, function()
+            check(pixel(sym.CX-17,sym.CY-12) and frame_samples >= 53, "Docking flash or chime missing")
+        end)
+        phase = "docking"
+    elseif phase == "docking" then
+        local ok, done = pcall(dock_step)
+        check(ok, tostring(done))
+        if not ok or done then phase = "report" end
     end
 end
 
@@ -506,10 +785,12 @@ emu.register_frame_done(function()
         end
     end
 
-    if phase == "report" or jiffies > 1500 then
+    if (phase == "report" and #snapshots == 0) or jiffies > 4200 then
         check(phase == "report", "timed out at " .. phase)
         check(worst_basis < 0.001, "matrix basis error reached 0.1%")
-        check(captures == 6, "missing snapshots")
+        check(composed_objects[cobra] and composed_objects[station] and composed_objects[viper],
+              "missing runtime model-view basis samples")
+        check(captures == 12, "missing snapshots")
         print(string.format("Boot: 3 objects, 3 contacts, full FWD/AFT bars; basis error %.4f%%", worst_basis * 100))
         print(string.format("Combat: lock=%s hit=%s kills=%d explosion_frames=%s respawn=%s near_clips=%s",
             tostring(lock_seen), tostring(hit_seen), r16("kills"), tostring(explosion_steps),
@@ -522,6 +803,8 @@ emu.register_frame_done(function()
         print(#failures == 0 and "VERIFY RESULT: PASS" or "VERIFY RESULT: FAIL")
         swap_tap:remove()
         dac_tap:remove()
+        matrix_tap:remove()
+        for _, tap in ipairs(detail_taps) do tap:remove() end
         finished = true
         machine:exit()
     end

@@ -91,17 +91,17 @@ textarea { width: 100%; min-height: 7rem; margin-top: .45rem; resize: vertical; 
 </main>
 <script id="starter-catalog" type="application/json">
 {
-  "cobra": {"name": "Cobra Mk III", "category": "player", "role": "Multirole trader", "label": "cobra_mesh", "mass": 130, "turn": 5, "speed": 44, "shields": 38, "cargo": 20, "slots": 7, "price": 8500, "vertices": [[-24, 0, -12], [24, 0, -12], [-8, 0, 20], [8, 0, 20], [-12, 8, -12], [12, 8, -12], [0, -6, -12]]},
-  "adder": {"name": "Adder", "category": "player", "role": "Light trader / scout", "label": "adder_mesh", "mass": 75, "turn": 6, "speed": 38, "shields": 24, "cargo": 10, "slots": 5, "price": 4200, "vertices": [[-12, -5, -15], [12, -5, -15], [-12, 5, -15], [12, 5, -15], [-6, -3, 15], [6, -3, 15], [-6, 3, 15], [6, 3, 15]]},
-  "krait": {"name": "Krait", "category": "player", "role": "Fast interceptor / courier", "label": "krait_mesh", "mass": 60, "turn": 8, "speed": 58, "shields": 26, "cargo": 6, "slots": 6, "price": 7200, "vertices": [[-21, 0, -11], [21, 0, -11], [0, -4, -11], [0, 4, -11], [0, 0, 24], [0, 8, 1]]},
-  "python": {"name": "Python", "category": "player", "role": "Heavy freighter", "label": "python_mesh", "mass": 220, "turn": 3, "speed": 31, "shields": 56, "cargo": 48, "slots": 8, "price": 19600, "vertices": [[-12, -8, -18], [12, -8, -18], [17, 0, -18], [12, 8, -18], [-12, 8, -18], [-17, 0, -18], [-12, -8, 8], [12, -8, 8], [17, 0, 8], [12, 8, 8], [-12, 8, 8], [-17, 0, 8], [0, 0, 24]]},
-  "viper": {"name": "Viper", "category": "npc", "role": "System police", "label": "viper_mesh", "mass": 82, "turn": 8, "speed": 54, "shields": 32, "cargo": 0, "slots": 5, "price": 0, "vertices": [[-14, 0, -10], [14, 0, -10], [-3, 0, 22], [3, 0, 22], [0, 7, -10], [0, -4, -10]]},
-  "sidewinder": {"name": "Sidewinder", "category": "npc", "role": "Pirate raider", "label": "sidewinder_mesh", "mass": 65, "turn": 7, "speed": 47, "shields": 23, "cargo": 4, "slots": 4, "price": 0, "vertices": [[-18, 0, -10], [18, 0, -10], [0, -5, -10], [0, 7, -10], [-5, 0, 16], [5, 0, 16]]},
-  "shuttle": {"name": "Shuttle", "category": "npc", "role": "Orbital transporter", "label": "shuttle_mesh", "mass": 92, "turn": 3, "speed": 24, "shields": 18, "cargo": 12, "slots": 2, "price": 0, "vertices": [[-9, -6, -13], [9, -6, -13], [9, 6, -13], [-9, 6, -13], [0, -6, 14], [0, 6, 14]]},
-  "asp": {"name": "Asp", "category": "npc", "role": "Military interceptor", "label": "asp_mesh", "mass": 112, "turn": 7, "speed": 55, "shields": 44, "cargo": 4, "slots": 7, "price": 0, "vertices": [[-20, 0, -4], [20, 0, -4], [0, -8, -4], [0, 8, -4], [0, 0, -20], [0, 0, 24]]},
-  "coriolis": {"name": "Coriolis", "category": "station", "role": "Octagonal trade hub", "label": "station_mesh", "mass": 0, "turn": 0, "speed": 0, "shields": 96, "cargo": 0, "slots": 0, "price": 0, "vertices": [[-9, -23, -11], [9, -23, -11], [23, -9, -11], [23, 9, -11], [9, 23, -11], [-9, 23, -11], [-23, 9, -11], [-23, -9, -11], [-9, -23, 11], [9, -23, 11], [23, -9, 11], [23, 9, 11], [9, 23, 11], [-9, 23, 11], [-23, 9, 11], [-23, -9, 11]]},
-  "outpost": {"name": "Frontier Outpost", "category": "station", "role": "Hexagonal frontier port", "label": "outpost_mesh", "mass": 0, "turn": 0, "speed": 0, "shields": 64, "cargo": 0, "slots": 0, "price": 0, "vertices": [[-13, -14, -8], [13, -14, -8], [22, 0, -8], [13, 14, -8], [-13, 14, -8], [-22, 0, -8], [-13, -14, 8], [13, -14, 8], [22, 0, 8], [13, 14, 8], [-13, 14, 8], [-22, 0, 8]]},
-  "dodo": {"name": "Dodo", "category": "station", "role": "Truncated high-tech hub", "label": "dodo_mesh", "mass": 0, "turn": 0, "speed": 0, "shields": 112, "cargo": 0, "slots": 0, "price": 0, "vertices": [[0, -17, -17], [0, -17, 17], [0, 17, -17], [0, 17, 17], [-17, 0, -17], [-17, 0, 17], [17, 0, -17], [17, 0, 17], [-17, -17, 0], [-17, 17, 0], [17, -17, 0], [17, 17, 0]]}
+  "cobra": {"name": "Cobra Mk III", "category": "player", "role": "Multirole trader", "label": "cobra_mesh", "mass": 130, "turn": 5, "speed": 44, "shields": 38, "cargo": 20, "slots": 7, "price": 8500, "runtime": {"gun": [0, 0, 20], "target_radius": 24, "base_hp": 2, "bounty": 20, "missiles": 2, "scoopable": false}, "vertices": [[-24, 0, -12], [24, 0, -12], [-8, 0, 20], [8, 0, 20], [-12, 8, -12], [12, 8, -12], [0, -6, -12]], "details": [{"normal": [0, 4, 1], "points": [[-6, 6, -4], [6, 6, -4], [4, 3, 8], [-4, 3, 8]], "closed": true}, {"normal": [0, 0, -1], "points": [[-11, -1, -12], [-4, -1, -12], [-4, 3, -12], [-11, 3, -12]], "closed": true}, {"normal": [0, 0, -1], "points": [[4, -1, -12], [11, -1, -12], [11, 3, -12], [4, 3, -12]], "closed": true}, {"normal": null, "points": [[0, 0, 20], [0, 0, 24]], "closed": false}]},
+  "adder": {"name": "Adder", "category": "player", "role": "Light trader / scout", "label": "adder_mesh", "mass": 75, "turn": 6, "speed": 38, "shields": 24, "cargo": 10, "slots": 5, "price": 4200, "runtime": {"gun": [0, 0, 15], "target_radius": 15, "base_hp": 2, "bounty": 12, "missiles": 1, "scoopable": false}, "vertices": [[-12, -5, -15], [12, -5, -15], [-12, 5, -15], [12, 5, -15], [-6, -3, 15], [6, -3, 15], [-6, 3, 15], [6, 3, 15]], "details": [{"normal": [0, 15, 1], "points": [[-5, 4, 0], [5, 4, 0], [4, 3, 15], [-4, 3, 15]], "closed": true}, {"normal": [0, 0, -1], "points": [[-8, -2, -15], [-3, -2, -15], [-3, 2, -15], [-8, 2, -15]], "closed": true}, {"normal": [0, 0, -1], "points": [[3, -2, -15], [8, -2, -15], [8, 2, -15], [3, 2, -15]], "closed": true}, {"normal": null, "points": [[0, 0, 15], [0, 0, 19]], "closed": false}]},
+  "krait": {"name": "Krait", "category": "player", "role": "Fast interceptor / courier", "label": "krait_mesh", "mass": 60, "turn": 8, "speed": 58, "shields": 26, "cargo": 6, "slots": 6, "price": 7200, "runtime": {"gun": [0, 0, 24], "target_radius": 21, "base_hp": 2, "bounty": 30, "missiles": 2, "scoopable": false}, "vertices": [[-21, 0, -11], [21, 0, -11], [0, -4, -11], [0, 4, -11], [0, 0, 24], [0, 8, 1]], "details": [{"normal": [-40, 69, 24], "points": [[0, 7, 4], [-4, 4, 6], [-3, 2, 13], [0, 3, 15]], "closed": false}, {"normal": [40, 69, 24], "points": [[0, 7, 4], [4, 4, 6], [3, 2, 13], [0, 3, 15]], "closed": false}, {"normal": [0, 0, -1], "points": [[-10, 0, -11], [-3, -2, -11], [-3, 2, -11]], "closed": true}, {"normal": [0, 0, -1], "points": [[10, 0, -11], [3, -2, -11], [3, 2, -11]], "closed": true}, {"normal": null, "points": [[0, 0, 24], [0, 0, 28]], "closed": false}]},
+  "python": {"name": "Python", "category": "player", "role": "Heavy freighter", "label": "python_mesh", "mass": 220, "turn": 3, "speed": 31, "shields": 56, "cargo": 48, "slots": 8, "price": 19600, "runtime": {"gun": [0, 0, 24], "target_radius": 35, "base_hp": 4, "bounty": 55, "missiles": 3, "scoopable": false}, "vertices": [[-12, -8, -18], [12, -8, -18], [17, 0, -18], [12, 8, -18], [-12, 8, -18], [-17, 0, -18], [-12, -8, 8], [12, -8, 8], [17, 0, 8], [12, 8, 8], [-12, 8, 8], [-17, 0, 8], [0, 0, 24]], "details": [{"normal": [0, 2, 1], "points": [[-6, 7, 10], [6, 7, 10], [3, 3, 18], [-3, 3, 18]], "closed": true}, {"normal": [0, 0, -1], "points": [[-9, -2, -18], [-5, 2, -18], [-1, -2, -18]], "closed": false}, {"normal": [0, 0, -1], "points": [[9, -2, -18], [5, 2, -18], [1, -2, -18]], "closed": false}, {"normal": null, "points": [[0, 0, 24], [0, 0, 28]], "closed": false}]},
+  "viper": {"name": "Viper", "category": "npc", "role": "System police", "label": "viper_mesh", "mass": 82, "turn": 8, "speed": 54, "shields": 32, "cargo": 0, "slots": 5, "price": 0, "runtime": {"gun": [0, 0, 22], "target_radius": 14, "base_hp": 2, "bounty": 0, "missiles": 2, "scoopable": false}, "vertices": [[-14, 0, -10], [14, 0, -10], [-3, 0, 22], [3, 0, 22], [0, 7, -10], [0, -4, -10]], "details": [{"normal": [0, 32, 7], "points": [[-3, 5, -1], [3, 5, -1], [2, 2, 13], [-2, 2, 13]], "closed": true}, {"normal": [0, 0, -1], "points": [[-8, -1, -10], [-3, -1, -10], [-3, 2, -10], [-8, 2, -10]], "closed": true}, {"normal": [0, 0, -1], "points": [[3, -1, -10], [8, -1, -10], [8, 2, -10], [3, 2, -10]], "closed": true}, {"normal": null, "points": [[0, 0, 22], [0, 0, 26]], "closed": false}]},
+  "sidewinder": {"name": "Sidewinder", "category": "npc", "role": "Pirate raider", "label": "sidewinder_mesh", "mass": 65, "turn": 7, "speed": 47, "shields": 23, "cargo": 4, "slots": 4, "price": 0, "runtime": {"gun": [0, 0, 16], "target_radius": 20, "base_hp": 2, "bounty": 35, "missiles": 1, "scoopable": false}, "vertices": [[-18, 0, -10], [18, 0, -10], [0, -5, -10], [0, 7, -10], [-5, 0, 16], [5, 0, 16]], "details": [{"normal": [0, 26, 7], "points": [[-4, 5, -3], [4, 5, -3], [3, 2, 9], [-3, 2, 9]], "closed": true}, {"normal": [0, 0, -1], "points": [[-8, -1, -10], [-3, -1, -10], [-3, 2, -10], [-8, 2, -10]], "closed": true}, {"normal": [0, 0, -1], "points": [[3, -1, -10], [8, -1, -10], [8, 2, -10], [3, 2, -10]], "closed": true}, {"normal": null, "points": [[0, 0, 16], [0, 0, 20]], "closed": false}]},
+  "shuttle": {"name": "Shuttle", "category": "npc", "role": "Orbital transporter", "label": "shuttle_mesh", "mass": 92, "turn": 3, "speed": 24, "shields": 18, "cargo": 12, "slots": 2, "price": 0, "runtime": {"gun": [0, 0, 14], "target_radius": 12, "base_hp": 1, "bounty": 0, "missiles": 0, "scoopable": true}, "vertices": [[-9, -6, -13], [9, -6, -13], [9, 6, -13], [-9, 6, -13], [0, -6, 14], [0, 6, 14]], "details": [{"normal": [0, 1, 0], "points": [[-4, 6, -6], [4, 6, -6], [2, 6, 5], [-2, 6, 5]], "closed": true}, {"normal": [0, 0, -1], "points": [[-7, -2, -13], [-2, -2, -13], [-2, 2, -13], [-7, 2, -13]], "closed": true}, {"normal": [0, 0, -1], "points": [[2, -2, -13], [7, -2, -13], [7, 2, -13], [2, 2, -13]], "closed": true}, {"normal": null, "points": [[0, 0, 14], [0, 0, 18]], "closed": false}]},
+  "asp": {"name": "Asp", "category": "npc", "role": "Military interceptor", "label": "asp_mesh", "mass": 112, "turn": 7, "speed": 55, "shields": 44, "cargo": 4, "slots": 7, "price": 0, "runtime": {"gun": [0, 0, 24], "target_radius": 24, "base_hp": 4, "bounty": 65, "missiles": 3, "scoopable": false}, "vertices": [[-20, 0, -4], [20, 0, -4], [0, -8, -4], [0, 8, -4], [0, 0, -20], [0, 0, 24]], "details": [{"normal": [-14, 35, 10], "points": [[0, 6, 3], [-4, 4, 4], [-2, 2, 14], [0, 3, 13]], "closed": false}, {"normal": [14, 35, 10], "points": [[0, 6, 3], [4, 4, 4], [2, 2, 14], [0, 3, 13]], "closed": false}, {"normal": [-4, 10, -5], "points": [[-8, 2, -10], [-3, 3, -12]], "closed": false}, {"normal": [4, 10, -5], "points": [[8, 2, -10], [3, 3, -12]], "closed": false}, {"normal": null, "points": [[0, 0, 24], [0, 0, 28]], "closed": false}]},
+  "coriolis": {"name": "Coriolis", "category": "station", "role": "Octagonal trade hub", "label": "station_mesh", "mass": 0, "turn": 0, "speed": 0, "shields": 96, "cargo": 0, "slots": 0, "price": 0, "runtime": {"gun": [0, 0, 0], "target_radius": 25, "base_hp": 0, "bounty": 0, "missiles": 0, "scoopable": false}, "vertices": [[-9, -23, -11], [9, -23, -11], [23, -9, -11], [23, 9, -11], [9, 23, -11], [-9, 23, -11], [-23, 9, -11], [-23, -9, -11], [-9, -23, 11], [9, -23, 11], [23, -9, 11], [23, 9, 11], [9, 23, 11], [-9, 23, 11], [-23, 9, 11], [-23, -9, 11]], "details": [{"normal": [0, 0, 1], "points": [[-10, -4, 11], [10, -4, 11], [10, 4, 11], [-10, 4, 11]], "closed": true}]},
+  "outpost": {"name": "Frontier Outpost", "category": "station", "role": "Hexagonal frontier port", "label": "outpost_mesh", "mass": 0, "turn": 0, "speed": 0, "shields": 64, "cargo": 0, "slots": 0, "price": 0, "runtime": {"gun": [0, 0, 0], "target_radius": 22, "base_hp": 0, "bounty": 0, "missiles": 0, "scoopable": false}, "vertices": [[-13, -14, -8], [13, -14, -8], [22, 0, -8], [13, 14, -8], [-13, 14, -8], [-22, 0, -8], [-13, -14, 8], [13, -14, 8], [22, 0, 8], [13, 14, 8], [-13, 14, 8], [-22, 0, 8]], "details": [{"normal": [0, 0, 1], "points": [[-10, -4, 8], [10, -4, 8], [10, 4, 8], [-10, 4, 8]], "closed": true}]},
+  "dodo": {"name": "Dodo", "category": "station", "role": "Truncated high-tech hub", "label": "dodo_mesh", "mass": 0, "turn": 0, "speed": 0, "shields": 112, "cargo": 0, "slots": 0, "price": 0, "runtime": {"gun": [0, 0, 0], "target_radius": 35, "base_hp": 0, "bounty": 0, "missiles": 0, "scoopable": false}, "vertices": [[0, -17, -17], [0, -17, 17], [0, 17, -17], [0, 17, 17], [-17, 0, -17], [-17, 0, 17], [17, 0, -17], [17, 0, 17], [-17, -17, 0], [-17, 17, 0], [17, -17, 0], [17, 17, 0]], "details": [{"normal": [0, 0, 1], "points": [[-10, -4, 17], [10, -4, 17], [10, 4, 17], [-10, 4, 17]], "closed": true}]}
 }
 </script>
 <script>
@@ -181,14 +181,55 @@ function convexMesh(vertices) {
   return {planes, edges, radius, euler, issues};
 }
 
+function meshWithDetails(ship) {
+  const mesh = convexMesh(ship.vertices);
+  const vertices = [...ship.vertices];
+  const details = [];
+  const issue = message => mesh.issues.push(message);
+  const paths = ship.details ?? [];
+  const validPoint = point => Array.isArray(point) && point.length === 3 &&
+    point.every(Number.isInteger) && dot(point, point) <= 32**2;
+  if (!Array.isArray(paths)) issue("Details must be an array of paths");
+  for (const path of Array.isArray(paths) ? paths : []) {
+    if (!path || typeof path.closed !== "boolean" || !Array.isArray(path.points) ||
+        path.points.length < (path.closed ? 3 : 2) || !path.points.every(validPoint)) {
+      issue("Invalid detail path");
+      continue;
+    }
+    const face = path.normal === null ? 255 :
+      mesh.planes.findIndex(({n}) => Array.isArray(path.normal) && samePoint(n, path.normal));
+    if (face < 0) {
+      issue("Detail face is missing from the hull");
+      continue;
+    }
+    const corners = path.points.map(point => {
+      if (face !== 255 && mesh.planes.some(({n, d}, i) => {
+        const distance = dot(n, point) - d;
+        return (i === face ? Math.abs(distance) : distance) > Math.hypot(...n);
+      })) issue("Detail point lies outside its face");
+      const known = vertices.findIndex(vertex => samePoint(vertex, point));
+      return known === -1 ? vertices.push(point) - 1 : known;
+    });
+    for (let i = 0; i < corners.length - (path.closed ? 0 : 1); i++) {
+      const a = corners[i], b = corners[(i + 1) % corners.length];
+      if (a === b) issue("Zero-length detail edge");
+      else details.push([a, b, face]);
+    }
+  }
+  if (vertices.length > 24 || details.length > 32) issue("Detail budget exceeded");
+  return {...mesh, vertices, details};
+}
+
 function toAssembly(ship, mesh) {
   const fcb = row => "        FCB " + row.join(",");
   return [
     ship.label + ":",
-    fcb([ship.vertices.length, mesh.planes.length, mesh.edges.length]),
-    ...ship.vertices.map(fcb),
+    fcb([mesh.vertices.length, mesh.planes.length, mesh.edges.length]),
+    ...mesh.vertices.map(fcb),
     ...mesh.planes.flatMap(({n, d}) => [fcb(n), "        FDB " + d]),
     ...mesh.edges.map(([i, j, a, b]) => fcb([11 * i, 11 * j, a, b])),
+    fcb([mesh.details.length]),
+    ...mesh.details.map(([i, j, face]) => fcb([11 * i, 11 * j, face])),
   ].join("\n") + "\n";
 }
 
@@ -305,12 +346,13 @@ function deleteVertex(index) {
 
 function updateMesh() {
   const {vertices} = ship();
-  mesh = convexMesh(vertices);
-  const {planes, edges, issues, radius, euler} = mesh;
+  mesh = meshWithDetails(ship());
+  const {planes, edges, details, issues, radius, euler} = mesh;
   const valid = issues.length === 0;
-  const bytes = 3 + vertices.length * 3 + planes.length * 5 + edges.length * 4;
+  const bytes = 4 + mesh.vertices.length * 3 + planes.length * 5 + edges.length * 4 + details.length * 3;
   const values = {...Object.fromEntries(Object.entries(stats).map(([key, label]) => [label, ship()[key]])),
-    "Vertices": vertices.length, "Faces": planes.length, "Edges": edges.length, "Bytes": bytes, "Radius": radius.toFixed(2)};
+    "Vertices": mesh.vertices.length, "Faces": planes.length, "Edges": edges.length,
+    "Detail edges": details.length, "Bytes": bytes, "Radius": radius.toFixed(2)};
   get("stats").replaceChildren(...Object.entries(values).map(([label, value]) => {
     const cell = document.createElement("div");
     const term = document.createElement("dt");
@@ -325,7 +367,7 @@ function updateMesh() {
   get("asm").value = valid ? toAssembly(ship(), mesh) : "";
   for (const id of ["export-ship", "copy-asm", "export-asm"]) get(id).disabled = !valid;
   get("export-catalog").disabled = !valid || Object.values(catalog).some(entry =>
-    entry !== ship() && convexMesh(entry.vertices).issues.length > 0);
+    entry !== ship() && meshWithDetails(entry).issues.length > 0);
   get("add").disabled = vertices.length === MAX_EDIT_POINTS;
   get("feedback").textContent = get("export-catalog").disabled && valid
     ? "Resolve invalid meshes in other gallery entries before exporting the catalog." : "";
@@ -338,7 +380,17 @@ function transformVertices(transform) {
     get("feedback").textContent = "This transform would exceed the ±30 coordinate range.";
     return;
   }
+  const details = (ship().details ?? []).map(path => ({
+    ...path, points: path.points.map(point => point.map(transform).map(roundSymmetric)),
+  }));
+  const detailError = meshWithDetails({...ship(), vertices, details}).issues
+    .find(issue => issue.startsWith("Detail"));
+  if (detailError) {
+    get("feedback").textContent = detailError;
+    return;
+  }
   ship().vertices = vertices;
+  if (ship().details) ship().details = details;
   renderTable();
   updateMesh();
 }
@@ -417,7 +469,7 @@ function draw() {
     return [Math.round(width / 2 + focal * x / (z + depth)), Math.round(height / 2 - focal * y / (z + depth))];
   };
   const visibleFaces = mesh.planes.map(({n, d}) => dot(n, eye) > d);
-  const points = ship().vertices.map(project);
+  const points = mesh.vertices.map(project);
   const line = (start, end, color) => {
     if (pmode) {
       rasterLine(start, end, control("artifacts") ? ["#f1a655", "#61abf3"] : ["#fff", "#fff"]);
@@ -432,6 +484,9 @@ function draw() {
   const edgeColor = mesh.issues.length ? "#ffbf7f" : "#70e4c8";
   for (const [a, b, f0, f1] of mesh.edges) {
     if (!control("cull") || visibleFaces[f0] || visibleFaces[f1]) line(points[a], points[b], edgeColor);
+  }
+  for (const [a, b, face] of mesh.details) {
+    if (!control("cull") || face === 255 || visibleFaces[face]) line(points[a], points[b], "#92b7ff");
   }
   const origin = project([0, 0, 0]);
   const nose = project([0, 0, Math.max(24, ...ship().vertices.map(v => v[2])) + 9]);
@@ -502,6 +557,11 @@ function importCatalog(candidate) {
         !Array.isArray(entry.vertices) || entry.vertices.length > MAX_EDIT_POINTS ||
         entry.vertices.some(v => !Array.isArray(v) || v.length !== 3 || !v.every(withinCoordinateBudget))) {
       throw Error(`Invalid ship entry "${id}". Use an exported entry as the schema.`);
+    }
+  }
+  for (const [id, entry] of entries) {
+    if (entry.details != null && meshWithDetails(entry).issues.length) {
+      throw Error('Invalid details or hull in ship "' + id + '".');
     }
   }
   const merged = {...catalog, ...candidate};

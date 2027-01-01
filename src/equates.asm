@@ -27,7 +27,8 @@ VDG_MODE        EQU $F8
 
 FB0             EQU $1000
 FB1             EQU $2800
-FB_SIZE         EQU $1800
+FB_H            EQU 192
+FB_SIZE         EQU FB_H*32
 VIEW_H          EQU 144
 VIEW_SIZE       EQU VIEW_H*32
 CX              EQU 128
@@ -36,7 +37,7 @@ NEAR_Z          EQU 12
 N_STARS         EQU 20
 N_OBJECTS       EQU 3
 MAT_SIZE        EQU 18          ; nine signed Q1.14 words
-OBJ_MATRIX      EQU 2
+OBJ_MATRIX      EQU 2           ; world to local: right, up, forward rows
 OBJ_POS         EQU OBJ_MATRIX+MAT_SIZE
 OBJ_VEL         EQU OBJ_POS+6
 OBJ_FLAGS       EQU OBJ_VEL+6
@@ -44,12 +45,27 @@ OBJ_HP          EQU OBJ_FLAGS+1
 OBJ_AI          EQU OBJ_HP+1   ; shot cooldown
 OBJ_RESPAWN     EQU OBJ_AI+1
 OBJ_SWEEP       EQU OBJ_RESPAWN+1
-OBJ_SIZE        EQU OBJ_SWEEP+1
+OBJ_HULL        EQU OBJ_SWEEP+1
+OBJ_ESCAPE      EQU OBJ_HULL+2 ; fixed world-space departure direction
+OBJ_MUZZLE      EQU OBJ_ESCAPE+3 ; gun-port flash frames remaining
+OBJ_SIDE        EQU OBJ_MUZZLE+1
+OBJ_AI_ROLE     EQU OBJ_SIDE+1
+OBJ_SIZE        EQU OBJ_AI_ROLE+1
 STATION         EQU 1
 HOSTILE         EQU 2
 EXPLODING       EQU 4
 RESPAWNING      EQU 8
 PEELING         EQU 16
+POSSESSED       EQU 32
+EMPTY           EQU 64
+INACTIVE        EQU EXPLODING+RESPAWNING+POSSESSED+EMPTY
+SIDE_NEUTRAL    EQU 0
+SIDE_FRIENDLY   EQU 1
+SIDE_HOSTILE    EQU 2
+ROLE_STATION    EQU 0
+ROLE_COMBAT     EQU 1
+ROLE_ESCORT     EQU 2
+ROLE_STATIC     EQU 3
 VERT_SIZE       EQU 11
 VERT_STATUS     EQU 4
 VERT_CAM        EQU 5
@@ -58,10 +74,26 @@ EXPL_FRAMES     EQU 18
 Q14_ONE         EQU 16384
 CAMERA_COS      EQU 16352       ; round(sqrt(1-(8/128)^2) * Q14_ONE)
 CAMERA_SIN      EQU 1024        ; (8/128) * Q14_ONE
+MAX_TURN_RATE   EQU 8
+TURN_RAMP_MASK  EQU 1          ; one rate step per two held frames
+TURN_DAMP_MASK  EQU 3          ; one rate step per four released frames
+STATION_ROLL_RATE EQU 2
+STATION_ROLL_COS EQU 16382
+STATION_ROLL_SIN EQU 256
+DOCK_FACE_Z     EQU 11          ; Coriolis slot dimensions in world units
+DOCK_HALF_WIDTH EQU 10
+DOCK_HALF_HEIGHT EQU 4
+DOCK_RANGE      EQU 8           ; mouth extends this far beyond DOCK_FACE_Z
+DOCK_INNER_Z    EQU DOCK_FACE_Z-1
+DOCK_SPEED_MAX  EQU 8
+DOCK_ALIGN_COS  EQU 15137       ; cos(1/16 revolution) in Q1.14
+DOCK_RETRY_Z    EQU 48
+DOCK_FLASH_STEPS EQU 12
 BOLT_COUNT      EQU 3
 BOLT_VEL        EQU 6           ; position and velocity are wrapping Q8.8
 BOLT_TTL        EQU 12
-BOLT_SIZE       EQU 13
+BOLT_SIDE       EQU 13
+BOLT_SIZE       EQU 14
 BOLT_LIFE       EQU 24
 ENERGY_MAX      EQU 32
 REPAIR_MASK     EQU 7
@@ -111,9 +143,11 @@ line_dx         EQU draw_mask+1
 line_dy         EQU line_dx+1
 line_rows       EQU line_dy+2  ; signed row stride, with one byte reserved above
 line_count      EQU line_rows+1
-span_start      EQU line_count+1
-span_end        EQU span_start+2
-clip_p0         EQU span_end+2  ; x0,y0,x1,y1 signed words
+view_left       EQU line_count+1
+view_right      EQU view_left+1
+view_top        EQU view_right+1
+view_bottom     EQU view_top+1
+clip_p0         EQU view_bottom+1  ; x0,y0,x1,y1 signed words
 clip_p1         EQU clip_p0+4
 clip_code       EQU clip_p1+4
 clip_bound      EQU clip_code+1
@@ -124,6 +158,21 @@ clip_neg        EQU clip_mag+2
 clip_product    EQU clip_neg+1  ; four bytes
 clip_addend     EQU clip_product+4
 clip_count      EQU clip_addend+4
+native_math     EQU clip_addend ; nonzero only on a detected CoCo 3 HD6309
+undo_ptr        EQU $0AA8
+undo_overflow   EQU line_dy+1   ; zero only while recording
+undo_erase      EQU line_count ; row-clear counter is zero between clears
+cockpit_capture EQU $0AA6
+camera_identity EQU $0AA7
+undo_replay     EQU $0AA0
+view_size_mode  EQU undo_replay+2
+ram_32k         EQU view_size_mode+1
+frustum_inside  EQU ram_32k+1
+UNDO_MAX        EQU 36
+UNDO_PTS        EQU 48
+UNDO_BASE       EQU $5200 ; after all 17 permitted overlay sectors
+UNDO_POINTS     EQU 2+4*UNDO_MAX
+VIEW_KEY        EQU 64
 
 vertex_sum      EQU clip_count+1 ; signed 24-bit vertex dot product
 dot_sum         EQU vertex_sum+3
@@ -146,8 +195,8 @@ ship_pos        EQU move_input+3  ; three wrapping 8.8 words
 object_ptr      EQU ship_pos+6
 mesh_ptr        EQU object_ptr+2
 vertex_ptr      EQU mesh_ptr+2
-vertex_dst      EQU vertex_ptr+2
-vertex_count    EQU vertex_dst+2
+model_basis     EQU vertex_ptr+2
+vertex_count    EQU model_basis+2
 face_count      EQU vertex_count+1
 edge_count      EQU face_count+1
 edge_ptr        EQU edge_count+1
@@ -198,7 +247,43 @@ circle_error    EQU circle_y+1
 circle_dx       EQU circle_error+2
 circle_clipped  EQU circle_dx+1
 plane_dot_hi    EQU circle_clipped+1  ; high byte of signed 24-bit face sum
-dp_end          EQU plane_dot_hi+1
+lod_level       EQU plane_dot_hi+1
+easy_mode       EQU lod_level+1
+roll_rate       EQU easy_mode+1
+pitch_rate      EQU roll_rate+1
+view_limit      EQU pitch_rate+1 ; zero high byte for 16-bit coordinate checks
+view_h          EQU view_limit+1
+view_cy         EQU view_h+1
+dp_end          EQU view_cy+1
+
+CPU_6309        EQU 1
+MACHINE_COCO3   EQU 2
+CLOCK_FAST      EQU 4
+LOD_KEY         EQU 1
+IMPULSE_KEY     EQU 2
+EASY_MODE_KEY   EQU 4
+FINE_ROLL_KEY   EQU 8
+GOD_KEY         EQU 16
+SELECT_KEY      EQU 32
+
+; Register code $C reads as ones on a 6809, and as zero on a 6309.
+; The 6309 instruction is reached only after a valid 6809 TFR probe.
+platform_detect_6309 MACRO
+        FCB     $1F,$C8         ; TFR 0,A on 6309
+        TSTA
+        BNE     platform_cpu_done
+        FCB     $11,$3D,$01     ; LDMD #$01
+        INC     hw_flags
+platform_cpu_done:
+        ENDM
+HULL_GUN        EQU 0
+HULL_RADIUS     EQU 3
+HULL_SPEED      EQU 4
+HULL_TURN       EQU 5
+HULL_HP         EQU 6
+HULL_BOUNTY     EQU 7           ; unsigned big-endian credits
+HULL_FLAGS      EQU 9
+HULL_SIZE       EQU 10
 
 ext_start       EQU $0300
 camera_matrix   EQU ext_start
@@ -210,12 +295,28 @@ object_centers  EQU objects+N_OBJECTS*OBJ_SIZE  ; camera space, xyz Q4 words
 object_order    EQU object_centers+6*N_OBJECTS   ; three object indices
 object_relative EQU object_order+N_OBJECTS      ; xyz Q4, before camera rotation
 screen_vertices EQU object_relative+6*N_OBJECTS ; screen xy, status, camera xyz
-face_flags      EQU screen_vertices+16*VERT_SIZE ; up to 16 faces
+MAX_VERTICES    EQU 24
+face_flags      EQU screen_vertices+MAX_VERTICES*VERT_SIZE ; up to 16 faces
 transpose_q14   EQU face_flags+16
 bolts           EQU transpose_q14+MAT_SIZE
 bolts_end       EQU bolts+BOLT_COUNT*BOLT_SIZE
 bolt_camera     EQU bolts_end
-scene_ram_end   EQU bolt_camera+6
+shift_latch     EQU bolt_camera+6
+impact_frames   EQU shift_latch+1
+impulse_frames  EQU impact_frames+1
+mesh_edge_step  EQU impulse_frames+1
+mesh_has_detail EQU mesh_edge_step+1
+mesh_edge_left  EQU mesh_has_detail+1
+collision_radius EQU mesh_edge_left+1
+collision_offset EQU collision_radius+1
+dust_velocity   EQU collision_offset+1 ; three signed quarter-unit steps
+dust_particles  EQU dust_velocity+3
+DUST_COUNT      EQU 8
+DUST_SIZE       EQU 3          ; local x,y,z in quarter-units
+MAX_DETAILS     EQU 32
+visible_end     EQU dust_particles+DUST_COUNT*DUST_SIZE
+visible_edges   EQU visible_end+2
+scene_ram_end   EQU visible_edges+2*(16+16-2+MAX_DETAILS)
 
 cmdr_credits    EQU $0600       ; unsigned 32-bit credits
 cmdr_ship_class EQU cmdr_credits+4
@@ -230,7 +331,9 @@ disk_status     EQU disk_present+1
 cmdr_loaded     EQU disk_status+1
 disk_keys       EQU cmdr_loaded+1
 disk_hull       EQU disk_keys+1
-disk_mesh_size  EQU disk_hull+2
+disk_hull_desc  EQU disk_hull+2
+disk_desc_size  EQU disk_hull_desc+2
+disk_mesh_size  EQU disk_desc_size+1
 disk_mesh_sum   EQU disk_mesh_size+2
 disk_mesh_left  EQU disk_mesh_sum+2
 disk_mesh_end   EQU disk_mesh_left+1
@@ -246,13 +349,66 @@ disk_transfer_buffer EQU disk_sector+1
 disk_head_known EQU disk_transfer_buffer+2
 disk_attempts   EQU disk_head_known+1
 disk_save_location EQU disk_attempts+1
+disk_detail_format EQU disk_save_location+2
+disk_hull_limit EQU disk_detail_format+1
+
+god_mode        EQU disk_hull_limit+1
+pilot_slot      EQU god_mode+1
+select_slot     EQU pilot_slot+1
+player_side     EQU select_slot+1
+scenario_active EQU player_side+1
+COCKPIT_RESTORE_RAM EQU $0660
+god_space       EQU scenario_active+1
+god_elevation   EQU god_space+1
+frame_span      EQU god_elevation+1
+frame_center    EQU frame_span+2
+frame_distance  EQU frame_center+6
+god_pages       EQU frame_distance+2 ; high bytes at offsets 0, 2, 4
+LOD_DETAIL_RADIUS EQU 14       ; projected radius in pixels
+LOD_HULL_RADIUS EQU 3
+LOD_MARKER_RADIUS EQU 2
+LOD_LIMIT_Z     EQU 1020
+HULL_SCALE_Z    EQU 512
+SCENARIO_BUFFER EQU $0800
+
+N_BODIES        EQU 8
+BODY_RADIUS     EQU 9
+BODY_KIND       EQU 11
+BODY_SIZE       EQU 12
+BODY_SUN        EQU 2
+celestial_bodies EQU $0A00
+system_pos      EQU celestial_bodies+N_BODIES*BODY_SIZE ; three signed 16.8 coordinates
+body_relative   EQU system_pos+9   ; three signed 16.8 coordinates plus radius
+body_scaled     EQU body_relative+12
+body_phase      EQU body_scaled+8
+engine_key_latch EQU body_phase+1
+impulse_step    EQU engine_key_latch+1 ; latched request, then number of swept steps
+impulse_status  EQU impulse_step+1    ; 0 idle, 1 mass lock, 2 solar hazard, 3 complete
+constellation_mode EQU impulse_status+1
+impulse_origin  EQU constellation_mode+1
+impulse_velocity EQU impulse_origin+9
+game_day        EQU impulse_velocity+6
+game_minute     EQU game_day+2
+yaw_mode        EQU game_minute+2
+dock_frames     EQU yaw_mode+1
+dock_count      EQU dock_frames+1 ; 16-bit tally, preserved through breach
+hw_flags        EQU dock_count+2
+celestial_ram_end EQU hw_flags+1
 
 DISK_READBACK   EQU $0900
-DISK_DIRECTORY  EQU $0C00
+reciprocal_z    EQU $0B00
+DISK_DIRECTORY  EQU DISK_READBACK
 DISK_BUFFER     EQU $0D00
 DISK_RAM        EQU $0E00
 disk_ram_end    EQU DISK_RAM+disk_shim_end-disk_shim
+        IF TARGET_COCO3
+call_bank1      EQU disk_ram_end
+constellation_end EQU call_bank1+bank_switch_end-bank_switch
+constellation_cache EQU constellation_end+2 ; packed screen XY for 24 stars
+ext_end         EQU constellation_cache+2*24
+        ELSE
 ext_end         EQU disk_ram_end
+        ENDC
 OVERLAY_BASE    EQU $4000
 HULL_COUNT      EQU 11
 KRAIT_ID        EQU 2

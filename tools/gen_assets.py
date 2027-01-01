@@ -2,9 +2,10 @@
 
 from itertools import combinations
 import json
-from math import cos, gcd, pi, sin
+from math import cos, gcd, pi, sin, sqrt
 from pathlib import Path
 from random import Random
+from struct import pack
 
 TOOLS = Path(__file__).resolve().parent
 SRC = TOOLS.parent / "src"
@@ -15,11 +16,14 @@ COBRA_VERTICES = [tuple(vertex) for vertex in SHIPS["cobra"]["vertices"]]
 VIPER_VERTICES = [tuple(vertex) for vertex in SHIPS["viper"]["vertices"]]
 ROM_MESH_ORDER = ("cobra", "coriolis", "viper")
 ARENA = (
-    ("cobra", (-6, 0, 74), (-18, 24, -10), "HOSTILE", 2, 23),
-    ("station", (-60, 20, 108), (29, -32, 13), "STATION", 0, 0),
-    ("viper", (31, 12, 89), (-9, -24, 18), "HOSTILE", 2, 37),
+    ("cobra", (-6, 0, 116), (-18, 24, -10), "HOSTILE", 2, 23),
+    # The station's forward row points from the dock toward the spawn corridor.
+    ("station", (-60, 20, 108), (10, -151, 0), "STATION", 0, 0),
+    ("viper", (74, 12, 109), (-9, -24, 18), "HOSTILE", 2, 37),
 )
 VERT_SIZE = 11
+MAX_VERTICES = 24
+MAX_DETAILS = 32
 
 
 def records(rows, directive="FCB"):
@@ -58,7 +62,8 @@ def mesh_records(label, vertices):
     planes = set()
     for a, b, c in combinations(vertices, 3):
         normal = cross(subtract(b, a), subtract(c, a))
-        divisor = gcd(*normal)
+        x, y, z = normal
+        divisor = gcd(gcd(x, y), z)
         if not divisor:
             continue
         normal = tuple(n // divisor for n in normal)
@@ -98,24 +103,72 @@ def mesh_records(label, vertices):
     return vertices, planes, edges
 
 
-def mesh(label, vertices):
-    vertices, planes, edges = mesh_records(label, vertices)
+def detailed_mesh_records(ship):
+    label = ship["label"]
+    vertices, planes, edges = mesh_records(label, ship["vertices"])
+    face_by_normal = {plane[:3]: index for index, plane in enumerate(planes)}
+    offsets = {vertex: index * VERT_SIZE for index, vertex in enumerate(vertices)}
+    details = []
+    for path in ship.get("details", []):
+        normal = path["normal"]
+        face = 255 if normal is None else face_by_normal.get(tuple(normal))
+        if face is None:
+            raise ValueError(f"{label}: unknown detail face normal {normal}")
+        points = [tuple(point) for point in path["points"]]
+        if len(points) < (3 if path["closed"] else 2):
+            raise ValueError(f"{label}: detail path has too few points")
+        for point in points:
+            if (len(point) != 3 or any(type(c) is not int for c in point)
+                    or dot(point, point) > 32**2):
+                raise ValueError(f"{label}: invalid detail point {point}")
+            if face != 255:
+                for index, (*n, d) in enumerate(planes):
+                    delta = dot(n, point) - d
+                    # Accept at most one unit of coordinate quantization.
+                    if (abs(delta) if index == face else delta) > sqrt(dot(n, n)):
+                        raise ValueError(f"{label}: {point} lies outside detail face {normal}")
+            if point not in offsets:
+                offsets[point] = len(vertices) * VERT_SIZE
+                vertices.append(point)
+        ends = points[1:] + (points[:1] if path["closed"] else [])
+        for start, end in zip(points, ends):
+            if start == end:
+                raise ValueError(f"{label}: zero-length detail edge")
+            details.append((offsets[start], offsets[end], face))
+    if len(vertices) > MAX_VERTICES or len(details) > MAX_DETAILS:
+        raise ValueError(f"{label}: detail vertices or edge count exceed the render budget")
+    return vertices, planes, edges, details
+
+
+def mesh(ship):
+    vertices, planes, edges, details = detailed_mesh_records(ship)
     plane_text = "".join(
         records([normal]) + records([(distance,)], "FDB")
         for *normal, distance in planes
     )
     return (
-        f"{label}:\n"
+        f"{ship['label']}:\n"
         + records([(len(vertices), len(planes), len(edges))])
         + records(vertices) + plane_text + records(edges)
+        + records([(len(details),)]) + records(details)
     )
+
+
+def hull_descriptor(ship):
+    runtime = ship["runtime"]
+    if not (0 < runtime["target_radius"] <= 36 and 0 <= ship["turn"] <= 15
+            and 0 <= runtime["missiles"] <= 7):
+        raise ValueError(f'{ship["label"]}: invalid runtime hull descriptor')
+    flags = runtime["missiles"] | (8 if runtime["scoopable"] else 0)
+    return pack(">bbbBBBBHB", *runtime["gun"], runtime["target_radius"], ship["speed"],
+                ship["turn"], runtime["base_hp"], runtime["bounty"], flags)
 
 
 def rotation_matrix(pitch, yaw, roll):
     a, b, c = (angle * pi / 180 for angle in (pitch, yaw, roll))
     cx, cy, cz = cos(a), cos(b), cos(c)
     sx, sy, sz = sin(a), sin(b), sin(c)
-    # Rz * Ry * Rx, row-major.
+    # Rz * Ry * Rx. Arena rows store right, up and forward in world space.
     return [
         (cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx),
         (sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx),
@@ -141,9 +194,19 @@ def make_models(meshes):
     star_positions.extend(
         tuple(stars.randrange(-128, 128) for _ in range(3)) for _ in range(6)
     )
+    sky = Random(6309)
+    constellations = []
+    for _ in range(24):
+        vector = [sky.uniform(-1, 1) for _ in range(3)]
+        length = sqrt(dot(vector, vector))
+        constellations.append(tuple(round(127 * component / length) for component in vector))
     data = (
         "; Generated by tools/gen_assets.py. See the architecture for the format.\n"
+        "        IF HOT_PASS\n"
         "star_world:\n" + records(star_positions)
+        + "constellation_world:\n" + records(constellations)
+        + "        ENDC\n"
+        + "        IF COLD_PASS\n"
         + "initial_objects:\n"
     )
     for name, position, angles, flags, hp, cooldown in ARENA:
@@ -151,8 +214,15 @@ def make_models(meshes):
         data += records(matrix(*angles), "FDB")
         data += records([tuple(axis * 256 for axis in position), (0, 0, 0)], "FDB")
         data += records([(flags, hp, cooldown, 0, 0)])
+        data += records([(f"{name}_mesh_hull",)], "FDB") + records([(0, 0, 0, 0, "SIDE_NEUTRAL" if flags == "STATION" else "SIDE_HOSTILE",
+                       "ROLE_STATION" if flags == "STATION" else "ROLE_COMBAT")])
     data += "initial_objects_end:\n\n"
-    data += "\n".join(meshes[ship_id] for ship_id in ROM_MESH_ORDER)
+    data += "\n".join(
+        meshes[ship_id] + f'{SHIPS[ship_id]["label"]}_hull:\n'
+        + records([hull_descriptor(SHIPS[ship_id])]) for ship_id in ROM_MESH_ORDER
+    )
+    data += "legacy_krait_hull:\n" + records([hull_descriptor(SHIPS["krait"])])
+    data += "        ENDC\n"
     (SRC / "models.asm").write_text(data, encoding="ascii")
 
 
@@ -262,6 +332,45 @@ def cockpit_bitmap():
     return [row[i:i + 16] for row in bitmap for i in (0, 16)]
 
 
+def cockpit_rle(data):
+    """Pack literals, zero runs, byte runs, and repeated bitmap sequences."""
+    size = len(data)
+    costs = [0] * (size + 1)
+    packets = [None] * size
+    for start in range(size - 1, -1, -1):
+        limit = min(64, size - start)
+        options = [(1 + n + costs[start+n], n, bytes([n-1]) + data[start:start+n])
+                   for n in range(1, limit+1)]
+        for n in range(1, limit+1):
+            value = data[start]
+            if data[start+n-1] != value:
+                break
+            packet = bytes([0x40+n-1]) if value == 0 else bytes([0x80+n-1, value])
+            options.append((len(packet) + costs[start+n], n, packet))
+        for distance in range(1, min(start, 1024)+1):
+            for n in range(1, min(18, size-start)+1):
+                if data[start+n-1] != data[start+n-1-distance]:
+                    break
+                if n >= 3:
+                    offset = distance - 1
+                    packet = bytes([0xC0 | ((n-3) << 2) | (offset >> 8), offset & 255])
+                    options.append((2 + costs[start+n], n, packet))
+        costs[start], length, packet = min(options)
+        packets[start] = length, packet
+
+    result = bytearray()
+    start = 0
+    while start < size:
+        length, packet = packets[start]
+        result.extend(packet)
+        start += length
+    return result
+
+
+def chunks(data):
+    return [data[i:i+16] for i in range(0, len(data), 16)]
+
+
 def reciprocal_table():
     return [
         0 if z < NEAR_Z else (100 * 4096 + z // 2) // z
@@ -269,24 +378,48 @@ def reciprocal_table():
     ]
 
 
+def quarter_sine():
+    return [round(127 * sin((index + 0.5) * pi / 128)) for index in range(64)]
+
+
 def make_tables():
-    reciprocal = reciprocal_table()
+    bitmap = bytes(value for row in cockpit_bitmap() for value in row)
+
+    def slice_at(y, x, length):
+        offset = (y - 144) * 32 + x
+        return bitmap[offset:offset + length]
+
+    restore = b"".join([
+        slice_at(156, 4, 5), slice_at(156, 26, 5),
+        slice_at(169, 26, 5), slice_at(179, 26, 5),
+        slice_at(172, 4, 1), slice_at(173, 4, 1),
+        *(slice_at(y, 5, 3) for y in range(171, 179)),
+        *(slice_at(y, 12, 8) for y in range(154, 185)),
+    ])
     data = (
         "; Generated by tools/gen_assets.py.\n"
+        "        IF HOT_PASS\n"
         "identity_matrix:\n" + records(matrix(0, 0, 0), "FDB")
         + "pixel_masks:\n" + records([[0x80 >> i for i in range(8)]])
         + "left_masks:\n" + records([[0xFF >> i for i in range(8)]])
         + "right_masks:\n" + records([[0xFF ^ (0x7F >> i) for i in range(8)]])
-        + "reciprocal_z:\n"
-        + records([reciprocal[i:i + 8] for i in range(0, 256, 8)], "FDB")
-        + "cockpit_bitmap:\n" + records(cockpit_bitmap())
+        + "orbit_sine:\n" + records([quarter_sine()])
+        + "hull_turn_table:\n"
+        + records([(round(cos(i*pi/128) * Q14_ONE), round(sin(i*pi/128) * Q14_ONE))
+                   for i in range(16)], "FDB")
+        + f"COCKPIT_SIZE EQU {len(bitmap)}\n"
+        + f"COCKPIT_RESTORE_SIZE EQU {len(restore)}\n"
+        + "        ENDC\n"
+        + "        IF ASSET_PASS\n"
+        + "cockpit_bitmap:\n" + records(chunks(cockpit_rle(bitmap)))
         + "cockpit_bitmap_end:\n"
+        + "        ENDC\n"
     )
     (SRC / "tables.asm").write_text(data, encoding="ascii")
 
 
 if __name__ == "__main__":
-    meshes = {ship_id: mesh(ship["label"], ship["vertices"]) for ship_id, ship in SHIPS.items()}
+    meshes = {ship_id: mesh(ship) for ship_id, ship in SHIPS.items()}
     make_models(meshes)
     make_tables()
     update_editor_catalog()

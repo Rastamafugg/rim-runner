@@ -1,0 +1,12 @@
+{
+  "start_in_god_mode": false,
+  "pilot_slot": 0,
+  "player_side": 0,
+  "position": [0, 0, 48],
+  "throttle": 0,
+  "slots": [
+    {"hull_id": 0, "side": 0, "ai_role": 3, "hp": 0, "position": [0, 0, 48]},
+    {"hull_id": 8, "side": 0, "ai_role": 0, "hp": 0, "position": [0, 0, 0]},
+    {"hull_id": 255, "side": 0, "ai_role": 0, "hp": 0, "position": [0, 0, 0]}
+  ]
+}
