@@ -47,6 +47,9 @@ scenario_done:
         RTS
 
 scenario_init:
+        IF TARGET_COCO3
+        CLR     tactics_enabled
+        ENDC
         LDD     #$FFFF
         STD     pilot_slot
         LDD     #SIDE_FRIENDLY
@@ -55,6 +58,11 @@ scenario_init:
         STB     player_side
         TST     scenario_active
         BEQ     scenario_done
+        IF TARGET_COCO3
+        LDA     SCENARIO_BUFFER+5
+        ANDA    #SCENARIO_TACTICS
+        STA     tactics_enabled
+        ENDC
         TST     scenario_v2_loaded
         BEQ     scenario_camera
         JSR     EVENT_RESET
@@ -78,7 +86,11 @@ scenario_slot:
         STA     god_mode
         LBNE    god_frame_battlefield
         LDA     SCENARIO_BUFFER+6
+        IF TARGET_COCO3
+        LBSR    observer_slot
+        ELSE
         BSR     observer_slot
+        ENDC
         LBNE    scenario_done
         LBRA    observer_take
 
@@ -87,9 +99,17 @@ scenario_bind_slot:
         LDA     #EMPTY
         STA     OBJ_FLAGS,U
         LDA     ,X
+        IF TARGET_COCO3
+        CMPA    disk_pack_count
+        LBHS    scenario_next
+        ELSE
         CMPA    #HULL_COUNT
         BHS     scenario_next
+        ENDC
         PSHS    X
+        IF TARGET_COCO3
+        PSHS    A
+        ENDC
         LDB     #6
         MUL
         LDX     #MESH_TABLE
@@ -98,9 +118,36 @@ scenario_bind_slot:
         ADDD    #OVERLAY_BASE
         STD     ,U
         ADDD    4,X
+        IF TARGET_COCO3
+        ; Use the descriptor at the end of the selected record.
+        PSHS    D
+        LDA     2,S
+        CMPA    #HULL_COUNT
+        PULS    D
+        BLO     scenario_legacy_descriptor
+        SUBD    #HULL_EXT_SIZE-HULL_SIZE
+scenario_legacy_descriptor:
+        LEAS    1,S
+        ENDC
         SUBD    #HULL_SIZE
         STD     OBJ_HULL,U
         TFR     D,Y
+        IF TARGET_COCO3
+        PSHS    Y
+        JSR     arena_slot_index
+        LDX     #ai_alert
+        CLR     A,X
+        LDX     #formation_leader
+        ASLA
+        LEAX    A,X
+        CLR     ,X
+        CLR     1,X
+        LDX     #OBJ_SPIN
+        LEAX    A,X
+        CLR     ,X
+        CLR     1,X
+        PULS    Y
+        ENDC
         LDX     ,S
         LDA     3,X
         BNE     scenario_hp
@@ -237,6 +284,9 @@ observer_take:
         LDA     OBJ_SIDE,U
         STA     player_side
         CLR     god_mode
+        IF TARGET_COCO3
+        JSR     rcs_possess
+        ENDC
         LDX     #camera_matrix
         LEAY    OBJ_MATRIX,U
         EXG     X,Y
@@ -283,7 +333,15 @@ observer_leave_key:
         LDX     #ship_pos
         LDB     #6
         JSR     copy_bytes
+        IF TARGET_COCO3
+        LDX     #ship_vel
+        LDB     #6
+        JSR     copy_bytes
+        ENDC
 observer_release_done:
+        IF TARGET_COCO3
+        JSR     rcs_reset
+        ENDC
         LDA     #$FF
         STA     pilot_slot
         CLR     god_space

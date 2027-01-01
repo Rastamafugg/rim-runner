@@ -407,6 +407,31 @@ class Math3DTest(unittest.TestCase):
                 self.assertEqual(bytes(read_records(models, label, "FCB")[0]),
                                  hull_descriptor(ship))
 
+    def test_compound_pack(self):
+        legacy, extended = mesh_pack(), mesh_pack(extended=True)
+        self.assertEqual(unpack_from(">4sBBH", extended), (b"RRM3", 14, 0, len(extended)))
+        for hull_id in range(14):
+            row = 8 + 6 * hull_id
+            mesh_id, count, start, length = unpack_from(">BBHH", extended, row)
+            self.assertEqual(hull_id, mesh_id)
+            if hull_id < 11:
+                old_start, old_length = unpack_from(">HH", legacy, row + 2)
+                self.assertEqual(count, 1)
+                self.assertEqual(extended[start:start+length], legacy[old_start:old_start+old_length])
+                continue
+            self.assertGreater(count, 1)
+            self.assertEqual(sum(extended[start + i * 6 + 3] != 0 for i in range(count)),
+                             int(hull_id in (11, 12)))
+            next_geometry = count * 6
+            for i in range(count):
+                offset, = unpack_from(">H", extended, start + 6 * i + 4)
+                self.assertEqual(offset, next_geometry)
+                v, f, e = extended[start + offset:start + offset + 3]
+                detail_offset = offset + 3 + 3*v + 5*f + 4*e
+                next_geometry = detail_offset + 1 + 3*extended[start + detail_offset]
+            self.assertEqual(next_geometry, length - 14)
+            self.assertEqual(extended[start + length - 4] & 0x0C, (8, 12, 4)[hull_id - 11])
+
     def test_orbit_determinism_and_clock_layout(self):
         source = (SRC / "celestials.asm").read_text()
         config = re.findall(r"(?m)^ +FCB +([0-9].*)\n +FDB +([0-9-].*)\n +FCB +(BODY_\w+)", source)

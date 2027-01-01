@@ -32,5 +32,8 @@ bank1_ram_start:
         INCLUDE "reciprocal_init.asm"
         INCLUDE "celestials.asm"
         INCLUDE "models.asm"
+        INCLUDE "rrm3.asm"
+        INCLUDE "flight_rcs.asm"
+        INCLUDE "tactics.asm"
 bank1_ram_end:
 bank1_end       EQU bank1_image+bank1_ram_end-bank1_ram_start

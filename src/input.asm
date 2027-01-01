@@ -115,6 +115,9 @@ input_map_turn:
         ORA     ,S+
         STA     <keys_extra
 input_done:
+        IF TARGET_COCO3
+        JSR     rcs_input
+        ENDC
         LDB     #$FF
         STB     PIA0_B
         RTS

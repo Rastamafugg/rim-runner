@@ -72,6 +72,10 @@ disk_copy_shim:
         BLO     disk_copy_shim
         JSR     disk_read_directory
         BCS     disk_init_done
+        IF TARGET_COCO3
+        JSR     rrm3_disk_read
+        BCC     disk_pack_ready
+        ENDC
         LDA     DISK_DIRECTORY+DIR_MESH+2
         STA     disk_mesh_left
         LDD     DISK_DIRECTORY+DIR_SIZE
@@ -84,6 +88,9 @@ disk_copy_shim:
         BCS     disk_init_done
         JSR     disk_validate_meshes
         BCS     disk_init_done
+        IF TARGET_COCO3
+disk_pack_ready:
+        ENDC
         INC     disk_present
         JSR     disk_read_scenario
         LDD     MESH_TABLE+6*KRAIT_ID+2
@@ -112,8 +119,18 @@ disk_read_run:
         BCS     disk_init_done
         LEAX    256,X
         INCB
+        IF TARGET_COCO3
+        CMPB    #19
+        BLO     disk_run_next
+        INCA
+        LDB     #1
+disk_run_next:
+        ENDC
         DEC     disk_mesh_left
         BNE     disk_read_run
+        IF TARGET_COCO3
+        ANDCC   #$FE
+        ENDC
         RTS
 
 disk_read_directory:
@@ -175,7 +192,13 @@ disk_mesh_descriptor:
         STA     disk_desc_size
 disk_mesh_count:
         LDD     OVERLAY_BASE+4
+        IF TARGET_COCO3
+        CMPA    disk_pack_count
+        BNE     disk_bad_format
+        TSTB
+        ELSE
         CMPD    #HULL_COUNT*256
+        ENDC
         BNE     disk_bad_format
         LDD     OVERLAY_BASE+6
         CMPD    disk_mesh_size
@@ -188,7 +211,15 @@ disk_mesh_count:
         CMPD    disk_mesh_sum
         BNE     disk_bad_format
 
+        IF TARGET_COCO3
+        LDA     disk_pack_count
+        LDB     #6
+        MUL
+        ADDD    #MESH_TABLE
+        TFR     D,U
+        ELSE
         LDU     #MESH_PAYLOAD
+        ENDC
         LDX     #MESH_TABLE
         STX     disk_mesh_row
         CLR     disk_mesh_id
@@ -196,9 +227,28 @@ disk_mesh_validate_row:
         LDX     disk_mesh_row
         LDA     ,X
         CMPA    disk_mesh_id
+        IF TARGET_COCO3
+        LBNE    disk_mesh_bad_row
+        ELSE
         BNE     disk_mesh_bad_row
+        ENDC
+        IF TARGET_COCO3
+        LDB     1,X
+        CMPA    #HULL_COUNT
+        BLO     disk_validate_single
+        CMPB    #2
+        LBLO    disk_mesh_bad_row
+        CMPB    #MAX_PARTS
+        LBHI    disk_mesh_bad_row
+        BRA     disk_record_bounds
+disk_validate_single:
+        CMPB    #1
+        LBHI    disk_mesh_bad_row
+disk_record_bounds:
+        ELSE
         TST     1,X
         BNE     disk_mesh_bad_row
+        ENDC
         LDD     2,X
         CMPD    disk_mesh_size
         BHS     disk_mesh_bad_row
@@ -216,6 +266,12 @@ disk_mesh_validate_row:
         STX     disk_transfer_buffer
         CMPX    disk_mesh_end
         BHI     disk_mesh_bad_row
+        IF TARGET_COCO3
+        LDA     disk_mesh_id
+        CMPA    #HULL_COUNT
+        LBHS    rrm3_validate_parts
+disk_validate_geometry:
+        ENDC
         LDA     ,U+
         CMPA    #4
         BLO     disk_mesh_bad_row
@@ -273,8 +329,15 @@ disk_mesh_hull_vertices:
         MUL
         LEAY    D,Y
 disk_mesh_check_end:
+        IF TARGET_COCO3
+        TST     disk_part_left
+        BNE     disk_mesh_geometry_end
+        ENDC
         LDB     disk_desc_size
         LEAY    B,Y
+        IF TARGET_COCO3
+disk_mesh_geometry_end:
+        ENDC
         CMPY    disk_transfer_buffer
         BNE     disk_mesh_bad_descriptor
         LDA     disk_vertices
@@ -284,7 +347,11 @@ disk_mesh_check_end:
         STB     disk_vertices   ; maximum byte offset, up to 23*11 = 253
         LDB     disk_hull_limit
 disk_mesh_validate_edge:
+        IF TARGET_COCO3
+        LBSR    disk_validate_edge_vertices
+        ELSE
         BSR     disk_validate_edge_vertices
+        ENDC
         LDA     ,U+
         CMPA    disk_faces
         BHS     disk_mesh_bad_descriptor
@@ -310,6 +377,11 @@ disk_detail_next:
         DEC     disk_edges
         BNE     disk_validate_detail_edge
 disk_validate_descriptor:
+        IF TARGET_COCO3
+        TST     disk_part_left
+        LBNE    rrm3_validate_next_part
+disk_validate_hull_fields:
+        ENDC
         TST     disk_desc_size
         BEQ     disk_mesh_next_row
         LDA     HULL_RADIUS,U
@@ -326,13 +398,23 @@ disk_mesh_bad_descriptor:
         LBRA    disk_bad_format
 disk_mesh_descriptor_end:
         LEAU    HULL_SIZE,U
+        IF TARGET_COCO3
+        LDA     disk_mesh_id
+        CMPA    #HULL_COUNT
+        BLO     disk_mesh_next_row
+        LEAU    HULL_EXT_SIZE-HULL_SIZE,U
+        ENDC
 disk_mesh_next_row:
         LDX     disk_mesh_row
         LEAX    6,X
         STX     disk_mesh_row
         INC     disk_mesh_id
         LDA     disk_mesh_id
+        IF TARGET_COCO3
+        CMPA    disk_pack_count
+        ELSE
         CMPA    #HULL_COUNT
+        ENDC
         LBLO    disk_mesh_validate_row
         CMPU    disk_mesh_end
         LBNE    disk_bad_format

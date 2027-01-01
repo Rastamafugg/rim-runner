@@ -1,6 +1,7 @@
 """Build the Step 5 raw CoCo floppy image."""
 
 import argparse
+import json
 from pathlib import Path
 from struct import pack
 
@@ -10,32 +11,85 @@ SECTOR_SIZE = 256
 SECTORS_PER_TRACK = 18
 TRACKS = 35
 MESH_TRACK, MESH_SECTOR = 1, 2
+RRM3_TRACK, RRM3_SECTOR = 3, 1
+RRM3_CAPACITY = 0x7000 - 0x5800
 SCENARIO_TRACK, SCENARIO_SECTOR = 2, 1
 EVENT_SECTOR, EVENT_SECTORS = 2, 3
 SAVE_TRACK, SAVE_SECTOR = 34, 1
 
 
-def mesh_pack():
+TRACK2_HULLS = ("omega_destroyer", "oneill_station", "starfury_mk1")
+TRACK2_RUNTIME = (
+    (0x5B, 0x01, 0, 2, 36, 12, 100),
+    (0x0F, 0x05, 7, 2, 36, 20, 0),
+    (0x24, 0x01, 2, 1, 26, 4, 35),
+)
+
+
+def geometry(ship):
+    vertices, planes, edges, details = detailed_mesh_records(ship)
+    record = bytearray((len(vertices), len(planes), len(edges)))
+    for vertex in vertices:
+        record.extend(pack(">bbb", *vertex))
+    for plane in planes:
+        record.extend(pack(">bbbh", *plane))
+    for edge in edges:
+        record.extend(bytes(edge))
+    record.append(len(details))
+    for detail in details:
+        record.extend(bytes(detail))
+    return record
+
+
+def compound_record(ship, metadata):
+    class_drive, factions, role, slots, radius, hp, bounty = metadata
+    parts = ship["parts"]
+    headers = bytearray()
+    payload = bytearray()
+    for part in parts:
+        spin = part.get("spin", {})
+        if spin and spin["axis"] != "z":
+            raise ValueError("RRM3 supports rotation about local +Z")
+        # Signed rates are in half-units of the 16-bit phase accumulator.
+        degrees = spin.get("rate", 0)
+        rate = round(degrees * 32768 / 360)
+        # The gallery models some parts in parent coordinates. Center the
+        # geometry for depth sorting, retaining the rotor's original XY axis.
+        center = [(min(axis) + max(axis)) // 2 for axis in zip(*part["vertices"])]
+        if spin:
+            center[:2] = [0, 0]
+
+        def local(point):
+            return [value - origin for value, origin in zip(point, center)]
+
+        offset = [a + b for a, b in zip(part.get("offset", (0, 0, 0)), center)]
+        headers.extend(pack(">bbbbH", *offset, rate,
+                            6 * len(parts) + len(payload)))
+        local_part = dict(part, vertices=[local(point) for point in part["vertices"]],
+                          details=[dict(path, points=[local(point) for point in path["points"]])
+                                   for path in part["details"]])
+        payload.extend(geometry(local_part))
+    runtime = dict(gun=(0, 0, 15), target_radius=radius, base_hp=hp,
+                   bounty=bounty, missiles=0, scoopable=False)
+    descriptor = hull_descriptor(dict(ship, runtime=runtime))
+    return headers + payload + descriptor + bytes((class_drive, factions, role, slots))
+
+
+def mesh_pack(*, extended=False):
+    records = [(int(extended), geometry(ship) + hull_descriptor(ship))
+               for ship in SHIPS.values()]
+    if extended:
+        concepts = json.loads(Path(__file__).with_name("ship_concepts.json").read_text(encoding="utf-8"))
+        records.extend((len(concepts[key]["parts"]), compound_record(concepts[key], metadata))
+                       for key, metadata in zip(TRACK2_HULLS, TRACK2_RUNTIME))
     payload = bytearray()
     directory = bytearray()
-    offset = 8 + 6 * len(SHIPS)
-    for hull_id, ship in enumerate(SHIPS.values()):
-        vertices, planes, edges, details = detailed_mesh_records(ship)
-        record = bytearray((len(vertices), len(planes), len(edges)))
-        for vertex in vertices:
-            record.extend(pack(">bbb", *vertex))
-        for plane in planes:
-            record.extend(pack(">bbbh", *plane))
-        for edge in edges:
-            record.extend(bytes(edge))
-        record.append(len(details))
-        for detail in details:
-            record.extend(bytes(detail))
-        record.extend(hull_descriptor(ship))
-        directory.extend(pack(">BBHH", hull_id, 0, offset, len(record)))
+    offset = 8 + 6 * len(records)
+    for hull_id, (part_count, record) in enumerate(records):
+        directory.extend(pack(">BBHH", hull_id, part_count, offset, len(record)))
         payload.extend(record)
         offset += len(record)
-    return pack(">4sBBH", b"RRM3", len(SHIPS), 0, offset) + directory + payload
+    return pack(">4sBBH", b"RRM3", len(records), 0, offset) + directory + payload
 
 
 def starter_save(day=0, minute=0):
@@ -71,8 +125,16 @@ def build_disk(path, event_runner=None):
         raise ValueError("The 11-hull pack must fit in the remainder of track 1")
     header = pack(">4sBBBBBHH", b"RIM1", MESH_TRACK, MESH_SECTOR, sectors,
                   SAVE_TRACK, SAVE_SECTOR, len(meshes), sum(meshes) & 0xFFFF)
+    extended = mesh_pack(extended=True)
+    extended_sectors = (len(extended) + SECTOR_SIZE - 1) // SECTOR_SIZE
+    if extended_sectors * SECTOR_SIZE > RRM3_CAPACITY:
+        raise ValueError("The full RRM3 pack exceeds CoCo 3 overlay RAM")
+    header = header.ljust(16, b"\0") + pack(
+        ">4sBBBHH", b"RRM3", RRM3_TRACK, RRM3_SECTOR, extended_sectors,
+        len(extended), sum(extended) & 0xFFFF)
     put(1, 1, header)
     put(MESH_TRACK, MESH_SECTOR, meshes)
+    put(RRM3_TRACK, RRM3_SECTOR, extended)
     put(SCENARIO_TRACK, SCENARIO_SECTOR, inactive_scenario())
     if event_runner is not None:
         capacity = EVENT_SECTORS * SECTOR_SIZE - 2
@@ -83,7 +145,8 @@ def build_disk(path, event_runner=None):
         put(SCENARIO_TRACK, EVENT_SECTOR, payload + pack(">H", checksum))
     put(SAVE_TRACK, SAVE_SECTOR, starter_save())
     path.write_bytes(image)
-    print(f"Wrote {path.name} ({len(image)} bytes), 11 hulls ({len(meshes)} bytes, {sectors} sectors)")
+    print(f"Wrote {path.name} ({len(image)} bytes), 11 legacy hulls ({len(meshes)} bytes), "
+          f"14 CoCo 3 hulls ({len(extended)} bytes)")
 
 
 if __name__ == "__main__":

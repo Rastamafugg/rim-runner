@@ -35,6 +35,14 @@ local original = assert(io.open(assert(os.getenv("RIMRUNNER_VERIFY_DISK")), "rb"
 assert(original:seek("set", 18 * 256))
 local directory = assert(original:read(256))
 local mesh_bytes = string.unpack(">I2", directory, 10)
+local mesh_sectors = directory:byte(7)
+local mesh_count = 11
+if driver ~= "coco2b" and directory:sub(17, 20) == "RRM3" then
+    local track, sector
+    track, sector, mesh_sectors, mesh_bytes = string.unpack(">BBBI2", directory, 21)
+    assert(original:seek("set", (track * 18 + sector - 1) * 256))
+    mesh_count = 14
+end
 local meshes = assert(original:read(mesh_bytes))
 original:close()
 
@@ -105,10 +113,10 @@ end
 local function verify_pack()
     assert(r8("disk_present") == 1, string.format("Hybrid boot status $%02X", r8("disk_status")))
     assert(directory:sub(1, 4) == "RIM1" and meshes:sub(1, 4) == "RRM3")
-    assert(meshes:byte(5) == 11)
+    assert(meshes:byte(5) == mesh_count)
     check_bytes(sym.DISK_DIRECTORY, directory)
     check_bytes(sym.OVERLAY_BASE, meshes)
-    for i = mesh_bytes, directory:byte(7) * 256 - 1 do
+    for i = mesh_bytes, mesh_sectors * 256 - 1 do
         assert(memory:read_u8(sym.OVERLAY_BASE + i) == 0, "Bad mesh sector padding")
     end
     local offset = string.unpack(">I2", meshes, 11 + 6 * sym.KRAIT_ID)

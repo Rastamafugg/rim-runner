@@ -104,18 +104,24 @@ Use `tools/ships.json` as the source for geometry and stats. Each key is a stabl
 
 ROM and disk hulls share a fixed-size descriptor after the edge list. In order it stores `gun_x:s8, gun_y:s8, gun_z:s8, target_radius:u8, max_speed:u8, turn_rate:u8, base_hp:u8, bounty:u16, flags:u8`. The hardpoint is in model coordinates. Flag bits 0–2 hold the starting missile count, and bit 3 marks a scoopable hull. Targeting projects the hull radius, hostile bolts originate at the rotated hardpoint, and enemy handling and respawn HP use the active descriptor. The economy and equipment systems will consume the bounty, missiles and scoopable fields.
 
-### Planned `RRM3` multi-part mesh & hull metadata contract
+### `RRM3` multi-part mesh and hull metadata
 
 To promote multi-part rotating hulls (e.g., centrifuge warships and O'Neill stations) and faction/flight-model metadata from [ship_concepts.json](../tools/ship_concepts.json) and [lore-and-factions.md](lore-and-factions.md) into `MESHES.BIN`, the planned `RRM3` pack format extends `RRM2` while keeping every convex sub-part within the same 6809 limits (`V <= 16, F <= 16, V - E + F = 2`, integer coords `[-30, +30]`):
 
 - **Pack header**: `RRM3` (4 bytes), `mesh_count:u8`, `flags:u8`, `total_size:u16`, followed by `mesh_count` 6-byte directory rows (`id:u8, part_count:u8, offset:u16, length:u16`). Single-part hulls have `part_count = 1`.
-- **Extended 14-byte hull descriptor** (appended after the part table):
+- **Extended 14-byte hull descriptor** (after the last geometry payload for hulls 11–13):
   - Bytes `0–9`: identical to `RRM2` (`gun_x, gun_y, gun_z, target_radius, max_speed, turn_rate, base_hp, bounty:u16, flags`).
   - Byte `10` (`class_drive`): bits `1–0` size tier (`0` Small, `1` Medium, `2` Large, `3` Capital/Station); bits `3–2` flight drive model (`0` Coupled, `1` Decoupled RCS, `2` Heavy Inertia, `3` Capital/Station); bits `7–4` default AI tactic (`0` Station, `1` Joust/Pursuit, `2` Circle-Strafe, `3` Escort/Wingman, `4` Defensive Trader, `5` Capital Anchor, `6` Static).
   - Byte `11` (`faction_mask`): bitmask of owning factions (bit `0` Federation Core, bit `1` Rim Syndicate, bit `2` Free Traders Guild, bit `3` Iron Hegemony, bit `4` Illegal/Underworld, bit `5` Player-purchasable).
   - Byte `12` (`fleet_role`): role ID (`0` Carrier/Capital, `1` Convoy Escort, `2` Patrol/Police, `3` Stealth/Hunter, `4` Assault/Bomber, `5` Logistics/Trade, `6` Converted Civilian, `7` Station).
   - Byte `13` (`render_slots`): number of 3D render slots budgeted when spawning (`1` standard, `2` compound capital/station).
-- **Multi-part sub-mesh table** (for `part_count > 1`): `part_count` 6-byte part headers (`offset_x:s8, offset_y:s8, offset_z:s8, spin_axis_rate:s8, geom_offset:u16`), where `spin_axis_rate` encodes signed spin rate around local `+Z` (`0` stationary hull/collar, non-zero rotating drum/ring), followed by each part's convex geometry payload (`V, F, E`, vertices, planes, edges, and optional planar details). At render time, stationary parts use `parent_matrix` and rotating parts compose `parent_matrix * Rz(spin_angle)` with parts sorted back-to-front by camera-space center `z`. All multi-part designs must pass 360° non-intersection checks via stationary bearing collars so moving geometry never clips stationary geometry.
+- **Multi-part sub-mesh table** (for `part_count > 1`): `part_count` 6-byte part headers (`offset_x:s8, offset_y:s8, offset_z:s8, spin_axis_rate:s8, geom_offset:u16`) followed by convex geometry payloads. The geometry offsets are relative to the beginning of the record. Each frame adds twice the signed spin-rate byte to the 16-bit turn accumulator. A zero rate marks a stationary part. Each ship can have multiple parts using its shared rotor phase. Stationary parts use `parent_matrix` and rotating parts use `parent_matrix * Rz(spin_angle)`. Parts sort far to near by their camera-space center `z`. Bearing collars share axial planes with rotating parts, so the moving geometry clears the stationary geometry throughout the turn.
+
+The disk retains the original track 1 pack and its 10-byte descriptors for the CoCo 2. A directory extension at byte 16 has the signature `RRM3`, start track, start sector, sector count, length, and checksum. It points CoCo 3 to the full pack on tracks 3–4. IDs 0–10 keep their original record bytes and are marked as single-part in the full pack. IDs 11–13 are the Omega destroyer, O'Neill station, and Starfury Mk I.
+
+On CoCo 3, press **C** to toggle decoupled reaction control. Possessing the Starfury enables it automatically. **Q/E** and **I/K/M/L** accelerate along the ship's local axes. Attitude keys leave world velocity unchanged while coasting. Returning to coupled mode blends the existing velocity toward the throttle and nose direction.
+
+Set `expanded_tactics` in a scenario to use escort formation and the expanded AI roles on CoCo 3. Orbit/Escort (2) guards a friendly ship or orbits a station. Circle-Strafe (3) uses sideways and vertical thrust while aiming inward. Defensive Trader (4) weaves away from threats and biases its course toward the station safe zone. Static uses role 5 in these scenarios.
 
 In the planned station population, define a 48-local-unit safe zone around the docking marker. Keep pirate entry and respawn outside it. Reserve an available traffic slot for Viper police when a crime occurs inside the zone. Outside the zone use the system's patrol and pirate spawn weights.
 

@@ -406,6 +406,9 @@ line_horizontal:
 ; Inclusive major-axis Bresenham. Order by x so the mask only shifts
 ; right. Track the residual with unsigned borrow and keep X in the bitmap.
 draw_line:
+        IF TARGET_COCO3
+        JSR     rrm3_capture_line
+        ENDC
         TST     <undo_overflow
         BNE     raster_line
         LDU     undo_ptr

@@ -26,12 +26,21 @@ shift_signed MACRO
 ; Step the rotating station, both hostile state machines, and the wraparound
 ; world positions before calculating any camera-space centers.
 update_arena:
+        IF TARGET_COCO3
+        LDX     #formation_leader
+        LDY     #formation_cache
+        JSR     clear_track2_range
+        JSR     tactics_age_alerts
+        ENDC
         LDU     #objects
 arena_object:
         BSR     update_object
         LEAU    OBJ_SIZE,U
         CMPU    #object_centers
         BLO     arena_object
+        IF TARGET_COCO3
+        JMP     formation_finish
+        ENDC
 arena_done:
         RTS
 
@@ -41,8 +50,16 @@ update_object:
         BNE     arena_done
         BITA    #INACTIVE
         LBNE    update_inactive
+        IF TARGET_COCO3
+        JSR     rrm3_step_spin
+        LDA     OBJ_FLAGS,U
+        ENDC
         BITA    #STATION
         BEQ     update_hostile
+        IF TARGET_COCO3
+        ; Compound station collars use the fixed parent attitude.
+        BCS     arena_done
+        ENDC
         LEAX    OBJ_MATRIX,U
         LEAY    6,X
         BSR     rotate_station_rows
@@ -93,6 +110,11 @@ update_hostile:
         DEC     OBJ_MUZZLE,U
 hostile_role:
         LDA     OBJ_AI_ROLE,U
+        IF TARGET_COCO3
+        TST     tactics_enabled
+        LBNE    tactics_role
+hostile_legacy_role:
+        ENDC
         CMPA    #ROLE_WAYPOINT
         BNE     hostile_normal_role
         TST     scenario_v2_loaded
@@ -313,6 +335,14 @@ hostile_repair:
         LEAX    OBJ_MATRIX,U
         JSR     repair_basis
 hostile_integrate:
+        IF TARGET_COCO3
+        TST     tactics_enabled
+        BEQ     hostile_nose_drive
+        LDA     OBJ_AI_ROLE,U
+        CMPA    #ROLE_CIRCLE
+        LBEQ    tactics_strafe_move
+hostile_nose_drive:
+        ENDC
         ; Scale the repaired forward row directly into wrapping Q8.8 velocity.
         LDX     OBJ_HULL,U
         LDA     HULL_SPEED,X
@@ -408,6 +438,10 @@ target_next:
 
 ; Escort engages the fly-by steering around a friendly contact.
 target_side_match:
+        IF TARGET_COCO3
+        TST     tactics_enabled
+        BNE     target_opposes
+        ENDC
         LDB     <object_index
         CMPB    #ROLE_ESCORT
         BNE     target_opposes
@@ -781,7 +815,16 @@ collision_square:
 
         LDA     OBJ_FLAGS,U
         BITA    #STATION
+        IF TARGET_COCO3
+        BEQ     collision_bounce
+        TST     rcs_mode
+        BNE     collision_bounce
+        JSR     rrm3_object_row
+        BCS     collision_bounce
+        LBRA    station_contact
+        ELSE
         LBNE    station_contact
+        ENDC
 collision_bounce:
         LDB     <bolt_vector
         STB     collision_offset
@@ -952,8 +995,26 @@ combat_lock_done:
         PULS    X,PC
 combat_range:
         LDA     OBJ_AI_ROLE,U
+        IF TARGET_COCO3
+        TST     tactics_enabled
+        BEQ     combat_stock_role
+        CMPA    #ROLE_CIRCLE
+        BEQ     combat_role_ready
+        CMPA    #ROLE_ESCORT
+        BNE     combat_stock_role
+        PSHS    X
+        JSR     formation_pointer
+        LDD     ,X
+        PULS    X
+        BNE     combat_skip
+        BRA     combat_role_ready
+combat_stock_role:
+        ENDC
         CMPA    #ROLE_COMBAT
         BNE     combat_skip
+        IF TARGET_COCO3
+combat_role_ready:
+        ENDC
         TST     OBJ_AI,U
         BEQ     combat_engage
         DEC     OBJ_AI,U
@@ -1377,6 +1438,12 @@ laser_fire:
         JMP     explosion_sound
 
 damage_object:
+        IF TARGET_COCO3
+        TST     tactics_enabled
+        BEQ     damage_apply
+        JSR     tactics_record_hit
+damage_apply:
+        ENDC
         TST     OBJ_HP,X
         BEQ     object_destroyed
         DEC     OBJ_HP,X

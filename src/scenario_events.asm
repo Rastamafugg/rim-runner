@@ -2,7 +2,7 @@
         INCLUDE "scenario_imports.asm"
         ORG EVENT_STAGE
 ; Verify before entering this staged code. The installed image has its
-; own entry points at $4800; the mesh directory and header stay at $4000.
+; own entry points at $4800. The CoCo 3 mesh pack starts above the staging area.
 event_install:
         LDX     #event_coco2
         TSTA
@@ -10,6 +10,8 @@ event_install:
         LDX     #event_coco3
 event_api_store:
         STX     event_api
+        TSTA
+        BNE     event_copy_image
 MESH_RECORDS    EQU OVERLAY_BASE+8+6*HULL_COUNT
         LDX     #MESH_RECORDS
         LDU     #EVENT_MESH_TAIL
@@ -26,6 +28,7 @@ event_fix_row:
         LEAX    6,X
         CMPX    #MESH_RECORDS
         BLO     event_fix_row
+event_copy_image:
         LDX     #event_install_end
         LDU     #EVENT_RUNNER_BASE
 event_copy_runner:

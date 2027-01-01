@@ -13,7 +13,7 @@ BANK_SIZE = 16 * 1024
 CARTRIDGE_BASE = 0xC000
 ROM_LIMIT = 0xFF00
 EVENT_SYMBOLS = """
-EVENT_RUNNER_BASE EVENT_STAGE EVENT_MESH_TAIL OVERLAY_BASE HULL_COUNT
+EVENT_RUNNER_BASE EVENT_STAGE EVENT_MESH_TAIL HULL_COUNT
 disk_mesh_end SCENARIO_BUFFER jiffy_tick scenario_jiffies scenario_seconds
 scenario_result scenario_events_fired event_api event_waypoints event_spawn
 dock_count god_mode pilot_slot objects OBJ_SIZE OBJ_FLAGS OBJ_HP EMPTY
@@ -49,7 +49,7 @@ def assemble(project, source, options):
 
 def build_event_runner(project, build, platforms):
     common = platforms["coco2"]
-    equates = ["        SETDP $02"]
+    equates = ["        SETDP $02", f"OVERLAY_BASE EQU ${common['OVERLAY_BASE']:04X}"]
     for name in EVENT_SYMBOLS:
         value = common[name]
         if value != platforms["coco3"][name]:

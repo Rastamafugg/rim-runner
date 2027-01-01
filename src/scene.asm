@@ -1,5 +1,19 @@
         IF COLD_PASS
 scene_init:
+        IF TARGET_COCO3
+        JSR     rcs_reset
+        CLR     PART_CACHE_0
+        CLR     PART_CACHE_1
+        CLR     PART_CACHE_2
+        CLR     part_capture
+        CLR     part_capture+1
+        LDX     #OBJ_SPIN
+        LDY     #formation_cache
+        JSR     clear_track2_range
+        LDX     #ai_alert
+        LDY     #ai_alert+N_OBJECTS
+        JSR     clear_track2_range
+        ENDC
         LDX     #identity_matrix
         LDY     #camera_matrix
         LDB     #MAT_SIZE
@@ -194,6 +208,10 @@ update_repair:
         JSR     repair_basis
 
 update_throttle:
+        IF TARGET_COCO3
+        TST     rcs_mode
+        LBNE    update_translation
+        ENDC
         LDA     <flight_step
         ANDA    #3
         BNE     update_translation
@@ -239,6 +257,10 @@ slide_down_key:
         LDB     #-4
 slide_y_store:
         STB     <move_input+1
+        IF TARGET_COCO3
+        TST     rcs_mode
+        LBNE    rcs_thrust
+        ENDC
         LDA     <throttle
         STA     <move_input+2
         STA     dust_velocity+2
@@ -256,6 +278,9 @@ move_axis:
         JSR     dot3
         ASRA
         RORB
+        IF TARGET_COCO3
+        JSR     rcs_coupled_axis
+        ENDC
         CMPU    #ship_pos+2
         BNE     move_store
         TST     god_mode
@@ -269,6 +294,13 @@ move_store:
         CMPU    #ship_pos+6
         BLO     move_axis
 
+translation_done:
+        IF TARGET_COCO3
+        TST     rcs_blend
+        BEQ     translation_advance
+        DEC     rcs_blend
+translation_advance:
+        ENDC
         JSR     advance_system_pos
         TST     god_mode
         BEQ     update_pilot_physics
@@ -660,6 +692,9 @@ center_advance:
 ; Three compare-and-swaps produce a stable far-to-near order.
 scene_render:
         IF TARGET_COCO3
+        CLR     formation_valid
+        CLR     formation_valid+1
+        CLR     formation_valid+2
         LDA     #COLOR_WHITE
         STA     <draw_color
         ENDC
@@ -752,6 +787,10 @@ load_project_center:
         RTS
 
 render_object:
+        IF TARGET_COCO3
+        CLR     part_base
+        CLR     part_base+1
+        ENDC
         CLR     frustum_inside
         STA     <object_index
         LDB     #OBJ_SIZE
@@ -784,7 +823,14 @@ render_object:
         LDB     #COLOR_ORANGE
 object_color:
         STB     <draw_color
+        TFR     Y,U
+        JSR     rrm3_object_row
+        BCC     object_single
+        JMP     rrm3_render
+object_single:
+        LDX     <center_ptr
         ENDC
+render_part_bounds:
         LDD     4,X
         CMPD    #(NEAR_Z-33)*16
         LBLT    render_object_done
@@ -845,6 +891,10 @@ hull_lod:
         BHS     render_mesh
         CLR     mesh_has_detail
 render_mesh:
+        IF TARGET_COCO3
+        LDD     part_base
+        LBNE    rrm3_mesh_basis
+        ENDC
         LDA     <object_index
         LDB     #6
         MUL
@@ -853,6 +903,7 @@ render_mesh:
         LDX     <object_ptr
         LEAX    OBJ_MATRIX,X
         STX     <model_basis
+mesh_eye_transform:
         LDU     #world_camera
         JSR     transform_q4_words
         ; Face plane constants use whole mesh units.
@@ -959,12 +1010,23 @@ mark_next:
 
         ; Each camera row dots the world-space right, up and forward rows.
         ; This composes camera_matrix * OBJ_MATRIX transpose.
+        IF TARGET_COCO3
+        LDD     part_base
+        LBNE    rrm3_mesh_camera
+        JSR     formation_compose
+        BRA     compose_done
+compose_object:
+        ENDC
         TST     camera_identity
         BEQ     compose_general
         LDX     <model_basis
         LDY     #combined_matrix
         JSR     transpose_words
+        IF TARGET_COCO3
+        RTS
+        ELSE
         BRA     compose_done
+        ENDC
 compose_general:
         LDY     #camera_matrix
         LDU     #combined_matrix
@@ -981,6 +1043,9 @@ compose_row:
         LEAY    6,Y
         CMPU    #combined_matrix+MAT_SIZE
         BLO     compose_row
+        IF TARGET_COCO3
+        RTS
+        ENDC
 
 compose_done:
         LDX     <center_ptr
@@ -1281,6 +1346,9 @@ hull_radius_pixels:
         RTS
 
 render_hull_marker:
+        IF TARGET_COCO3
+        JSR     rrm3_uncached_marker
+        ENDC
         PSHS    B
         LDX     <center_ptr
         BSR     load_scaled_center

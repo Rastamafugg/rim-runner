@@ -442,7 +442,23 @@ ext_end         EQU constellation_cache+2*24
         ELSE
 ext_end         EQU disk_ram_end
         ENDC
+        IF TARGET_COCO3
+OVERLAY_BASE    EQU $5800
+RRM3_PACK_END   EQU $7000
+PART_CACHE_0    EQU $4B00
+PART_CACHE_1    EQU $7000
+PART_CACHE_2    EQU $7800
+HULL_COUNT_RRM3 EQU 14
+HULL_EXT_SIZE   EQU 14
+HULL_CLASS_DRIVE EQU 10
+MAX_PARTS       EQU 6
+PART_HEADER     EQU 6
+ROLE_CIRCLE     EQU 3
+ROLE_TRADER     EQU 4
+SCENARIO_TACTICS EQU 4
+        ELSE
 OVERLAY_BASE    EQU $4000
+        ENDC
 EVENT_RUNNER_BASE EQU $4800
 EVENT_RUNNER_END EQU $4B00
 EVENT_STAGE     EQU $5400
@@ -452,3 +468,50 @@ EVENT_RESET     EQU EVENT_RUNNER_BASE+6
 EVENT_INSTALL   EQU EVENT_STAGE
 HULL_COUNT      EQU 11
 KRAIT_ID        EQU 2
+
+        IF TARGET_COCO3
+; Private runtime state below the Commander record. Object-indexed arrays
+; preserve the common object layout used by the disk event runner.
+OBJ_SPIN        EQU $06A0      ; three phase words, high byte is the angle
+formation_leader EQU OBJ_SPIN+2*N_OBJECTS ; three object pointers, zero = free
+formation_cache EQU formation_leader+2*N_OBJECTS ; three composed matrices
+formation_valid EQU formation_cache+MAT_SIZE*N_OBJECTS
+formation_slot  EQU formation_valid+N_OBJECTS
+disk_pack_count EQU formation_slot+1
+disk_part_row   EQU disk_pack_count+1
+disk_part_left  EQU disk_part_row+2
+disk_record_end EQU disk_part_left+1
+disk_record     EQU disk_record_end+2
+disk_part_spin  EQU disk_record+2
+rcs_mode        EQU disk_part_spin+1
+rcs_key_latch   EQU rcs_mode+1
+rcs_blend       EQU rcs_key_latch+1
+ship_vel_world  EQU rcs_blend+1
+rcs_speed_sq    EQU ship_vel_world+6 ; squared speed limit in Q16.16
+part_parent     EQU rcs_speed_sq+4
+part_parent_cam EQU part_parent+MAT_SIZE
+part_basis      EQU part_parent_cam+MAT_SIZE
+part_offset     EQU part_basis+MAT_SIZE
+part_relative   EQU part_offset+6
+part_center     EQU part_relative+6
+part_depths     EQU part_center+6 ; sorted (depth, header pointer) pairs
+part_depth_end  EQU part_depths+4*MAX_PARTS
+part_next       EQU part_depth_end+2
+part_base       EQU part_next+2
+part_table_end  EQU part_base+2
+part_entry      EQU part_table_end+2
+part_whole_center EQU part_entry+2
+ai_ward         EQU part_whole_center+2
+ai_goal         EQU ai_ward+2
+ai_axis         EQU ai_goal+6
+tactics_enabled EQU ai_axis+2 ; RRSN flag 2 opts in to expanded role numbers
+ai_alert        EQU tactics_enabled+1 ; per-slot time since hostile damage
+part_cache      EQU ai_alert+N_OBJECTS
+part_capture    EQU part_cache+2
+part_cache_hit  EQU part_capture+2
+part_cache_key  EQU part_cache_hit+1
+PART_KEY_SIZE   EQU MAT_SIZE+6+2+4
+        IFGT part_cache_key+PART_KEY_SIZE-SCENARIO_BUFFER
+        ERROR Track 2 state overlaps the scenario sector.
+        ENDC
+        ENDC
