@@ -13,6 +13,7 @@ $cfgDir = Join-Path $buildDir "verify-hybrid-$Machine-cfg"
 $target = if ($Machine -eq 'coco2b') { 'coco2' } else { 'coco3' }
 $cartridge = if ($target -eq 'coco2') { 'rimrunner-coco2.ccc' } else { 'rimrunner-coco3.rom' }
 $ram = if ($target -eq 'coco2') { '32K' } else { '512K' }
+$runSeconds = if ($target -eq 'coco2') { '60' } else { '37' }
 $screenshotName = if ($target -eq 'coco2') { 'verify_hybrid_mesh.png' } else { "verify_hybrid_$Machine.png" }
 $screenshot = Join-Path $buildDir $screenshotName
 $disk = Join-Path $buildDir 'rimrunner.dsk'
@@ -50,7 +51,7 @@ $baseArguments = @(
     $Machine, '-rompath', $RomPath, '-ramsize', $ram
     '-ext', 'multi', '-ext:multi:slot4', 'fdc'
     '-cart2', (Join-Path $buildDir $cartridge)
-    '-video', 'none', '-sound', 'none', '-nothrottle', '-seconds_to_run', '37'
+    '-video', 'none', '-sound', 'none', '-nothrottle', '-seconds_to_run', $runSeconds
     '-autoboot_delay', '0', '-autoboot_script', (Join-Path $PSScriptRoot 'verify_hybrid.lua')
     '-snapshot_directory', $buildDir, '-cfg_directory', $cfgDir, '-skip_gameinfo'
 )

@@ -91,7 +91,7 @@ scenario_slot:
         ELSE
         BSR     observer_slot
         ENDC
-        LBNE    scenario_done
+        BNE     scenario_done
         LBRA    observer_take
 
 ; X is a packed scenario slot record, U is the destination object.
@@ -551,7 +551,7 @@ god_turn_keys:
 god_tilt_keys:
         PULS    A
         LDX     #god_steps
-        LBSR    god_pair
+        BSR     god_pair
         PSHS    A
         TSTB
         BEQ     god_motion_keys
@@ -580,17 +580,17 @@ god_motion_keys:
 god_motion_ready:
         PULS    A
         LDX     #god_steps
-        LBSR    god_pair
+        BSR     god_pair
         ASRB
         ASRB
         STB     god_elevation
         LDA     <keys
-        LBSR    god_pair
+        BSR     god_pair
         STB     <move_input+1
-        LBSR    god_pair
+        BSR     god_pair
         NEGB
         STB     <move_input
-        LBSR    god_pair
+        BSR     god_pair
         STB     <move_input+2
         LDX     #dust_velocity
         CLR     ,X+

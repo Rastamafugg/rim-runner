@@ -24,6 +24,10 @@ clear_ram:
         LDD     #FB1
         STD     <back_buf
         JSR     init_reciprocals
+        IFEQ TARGET_COCO3
+        LDX     #render_frame
+        STX     far_frame_hook
+        ENDC
         JSR     disk_init
         JSR     scene_init
         JSR     init_video
@@ -35,38 +39,50 @@ main_loop:
         JSR     disk_input
         JSR     scene_update
         JSR     clear_viewport
+        IF TARGET_COCO3
         JSR     scene_render
         JSR     cockpit_render
+        ELSE
+        JSR     [far_frame_hook]
+        ENDC
         INC     <swap_req
 wait_swap:
         TST     <swap_req
         BNE     wait_swap
         BRA     main_loop
 
+        IFEQ TARGET_COCO3
+render_frame:
+        JSR     scene_render
+        JMP     cockpit_render
+        ENDC
+
 init_hardware:
-        CLR     PIA0_CA
-        CLR     PIA0_A
+        LDX     #PIA0_A
+        CLR     PIA0_CA-PIA0_A,X
+        CLR     ,X
         LDA     #$34
-        STA     PIA0_CA
-        CLR     PIA0_CB
+        STA     PIA0_CA-PIA0_A,X
+        CLR     PIA0_CB-PIA0_A,X
+        LDA     #$FF
+        STA     PIA0_B-PIA0_A,X
+        LDA     #$34
+        STA     PIA0_CB-PIA0_A,X
         LDA     #$FF
         STA     PIA0_B
-        LDA     #$34
-        STA     PIA0_CB
-        LDA     #$FF
-        STA     PIA0_B
-        CLR     PIA1_CA
+        LDX     #PIA1_A
+        CLR     PIA1_CA-PIA1_A,X
         LDA     #$FC
-        STA     PIA1_A
+        STA     ,X
         LDA     #$34
-        STA     PIA1_CA
+        STA     PIA1_CA-PIA1_A,X
         LDA     #$80
-        STA     PIA1_A
-        CLR     PIA1_CB
+        STA     ,X
+        CLR     PIA1_CB-PIA1_A,X
         LDA     #$FA
-        STA     PIA1_B
+        STA     PIA1_B-PIA1_A,X
         LDA     #$3C
-        STA     PIA1_CB
+        STA     PIA1_CB-PIA1_A,X
         RTS
 
         IF TARGET_COCO3

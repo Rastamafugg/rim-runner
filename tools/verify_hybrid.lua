@@ -176,9 +176,11 @@ local function check_record(address)
     assert(checksum & 0xFFFF == memory:read_u16(address + 254), "Invalid Commander checksum")
 end
 
+-- The CoCo 2 boots from up to 30 additional sectors before gameplay starts.
+local callback_limit = sym.FAR_FRAME and 3500 or 2100
 local function tick()
     local frames, jiffies = r16("frame_count"), r16("jiffy_tick")
-    assert(callbacks < 2100, string.format("Timeout in %s (disk_status=$%02X, writes=%d)",
+    assert(callbacks < callback_limit, string.format("Timeout in %s (disk_status=$%02X, writes=%d)",
         phase, r8("disk_status"), writes))
     if phase == "boot" then
         if frames < 2 or frames > 20 or (r16("front_buf") ~= sym.FB0 and r16("front_buf") ~= sym.FB1) then

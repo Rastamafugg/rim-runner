@@ -1,4 +1,4 @@
-; The directory extension points to the full pack on tracks 3 and 4.
+; The directory extension points to the full pack. Earlier disks use track 3.
 ; Legacy disks omit the extension and still bind their original 11 hulls.
 rrm3_disk_read:
         LDA     #HULL_COUNT
@@ -11,7 +11,10 @@ rrm3_disk_read:
         BNE     rrm3_read_legacy
         LDD     DISK_DIRECTORY+20
         CMPD    #$0301
+        BEQ     rrm3_read_size
+        CMPD    #$0501
         BNE     rrm3_read_legacy
+rrm3_read_size:
         LDD     DISK_DIRECTORY+23
         CMPD    #8+6*HULL_COUNT_RRM3+1
         BLO     rrm3_read_legacy
@@ -26,7 +29,7 @@ rrm3_disk_read:
         STD     disk_mesh_size
         LDD     DISK_DIRECTORY+25
         STD     disk_mesh_sum
-        LDD     #$0301
+        LDD     DISK_DIRECTORY+20
         LDX     #OVERLAY_BASE
         JSR     disk_read_run
         BCS     rrm3_read_legacy

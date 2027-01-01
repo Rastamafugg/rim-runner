@@ -378,7 +378,7 @@ camera_q7_done:
         RTS
 
 rotate_camera_rate:
-        JSR     set_turn_rate
+        BSR     set_turn_rate
         LDA     #$81            ; refresh Q7 now and repair Q14 at its slot
         STA     <camera_dirty
         JMP     rotate_rows
@@ -1571,7 +1571,7 @@ render_flight_feedback:
         LDB     #4
 render_status_lines:
         LDX     #dock_flash_lines
-        JSR     draw_feedback_lines
+        BSR     draw_feedback_lines
 render_impact_feedback:
         LDA     impact_frames
         BEQ     render_impulse_feedback
@@ -1581,7 +1581,7 @@ render_impact_feedback:
         LEAX    16,X
 impact_draw:
         LDB     #4
-        JSR     draw_feedback_lines
+        BSR     draw_feedback_lines
 render_impulse_feedback:
         LDA     impulse_frames
         BEQ     flight_feedback_done

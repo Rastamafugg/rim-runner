@@ -39,25 +39,31 @@ disk_init:
         STA     disk_status
 
         ; Test both patterns. Restore the old byte even when $4000 mirrors $0000.
-        LDB     OVERLAY_BASE
+        LDX     #OVERLAY_BASE
+        LDB     ,X
         LDA     $0000
         PSHS    A,B
         LDA     #$55
-        STA     OVERLAY_BASE
-        CMPA    OVERLAY_BASE
-        LBNE    disk_ram_missing
+        STA     ,X
+        CMPA    ,X
+        BNE     disk_ram_missing
         LDA     $0000
         CMPA    ,S
-        LBNE    disk_ram_missing
-        LDA     #$AA
-        STA     OVERLAY_BASE
-        CMPA    OVERLAY_BASE
-        LBNE    disk_ram_missing
+        BNE     disk_ram_missing
+        COM     ,X
+        LDA     ,X
+        CMPA    #$AA
+        BNE     disk_ram_missing
         LDA     $0000
         CMPA    ,S
-        LBNE    disk_ram_missing
+        BEQ     disk_ram_ready
+disk_ram_missing:
         PULS    A,B
-        STB     OVERLAY_BASE
+        STB     ,X
+        RTS
+disk_ram_ready:
+        PULS    A,B
+        STB     ,X
         INC     ram_32k
 
         LDA     MPI_SELECT
@@ -93,6 +99,17 @@ disk_pack_ready:
         ENDC
         INC     disk_present
         JSR     disk_read_scenario
+        IFEQ TARGET_COCO3
+        ; Check the optional bootstrap before executing directory bytes.
+        LDX     #FAR_BOOT
+        LDY     #254-32
+        JSR     disk_checksum
+        EORA    #$53
+        CMPD    ,X
+        BNE     disk_no_fleet
+        JSR     FAR_BOOT
+disk_no_fleet:
+        ENDC
         LDD     MESH_TABLE+6*KRAIT_ID+2
         ADDD    #OVERLAY_BASE
         STD     disk_hull
@@ -105,9 +122,6 @@ disk_pack_ready:
 disk_bind_hull:
         STD     disk_hull_desc
         JMP     disk_load_record
-disk_ram_missing:
-        PULS    A,B
-        STB     OVERLAY_BASE
 disk_init_done:
         RTS
 

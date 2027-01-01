@@ -5,14 +5,17 @@ import json
 from pathlib import Path
 from struct import pack
 
+from build_sprites import FACINGS, HULLS, build_sprites
 from gen_assets import SHIPS, detailed_mesh_records, hull_descriptor
 
 SECTOR_SIZE = 256
 SECTORS_PER_TRACK = 18
 TRACKS = 35
 MESH_TRACK, MESH_SECTOR = 1, 2
-RRM3_TRACK, RRM3_SECTOR = 3, 1
+RRM3_TRACK, RRM3_SECTOR = 5, 1
 RRM3_CAPACITY = 0x7000 - 0x5800
+FAR_TRACK, FAR_SECTOR, FAR_SECTORS = 3, 1, 30
+FAR_BOOT_OFFSET = 32
 SCENARIO_TRACK, SCENARIO_SECTOR = 2, 1
 EVENT_SECTOR, EVENT_SECTORS = 2, 3
 SAVE_TRACK, SAVE_SECTOR = 34, 1
@@ -112,7 +115,7 @@ def inactive_scenario():
     return data
 
 
-def build_disk(path, event_runner=None):
+def build_disk(path, event_runner=None, far_boot=None, far_overlay=None):
     image = bytearray(TRACKS * SECTORS_PER_TRACK * SECTOR_SIZE)
 
     def put(track, sector, data):
@@ -132,6 +135,27 @@ def build_disk(path, event_runner=None):
     header = header.ljust(16, b"\0") + pack(
         ">4sBBBHH", b"RRM3", RRM3_TRACK, RRM3_SECTOR, extended_sectors,
         len(extended), sum(extended) & 0xFFFF)
+    if (far_boot is None) != (far_overlay is None):
+        raise ValueError("Far fleet requires both its bootstrap and overlay")
+    if far_boot is not None:
+        sprites, radii, hull_info = build_sprites()
+        # Metadata is indexed by on-disk hull ID. Missing hulls have no radius.
+        metadata = bytearray(2 * len(SHIPS))
+        for sheet, (hull, radius) in enumerate(hull_info):
+            metadata[2*hull:2*hull+2] = bytes((sheet, radius))
+        total = FAR_SECTORS * SECTOR_SIZE
+        payload = far_overlay + metadata + radii + sprites
+        if len(payload) > total - 8 or not 0 < len(far_boot) <= 254 - FAR_BOOT_OFFSET:
+            raise ValueError("Far fleet exceeds its reserved disk or RAM area")
+        used = len(payload) + 8
+        payload = payload.ljust(total - 8, b"\0")
+        header = header.ljust(FAR_BOOT_OFFSET, b"\0")
+        bootstrap = far_boot.ljust(254 - FAR_BOOT_OFFSET, b"\0")
+        header += bootstrap + pack(">H", (sum(bootstrap) & 0xFFFF) ^ 0x5300)
+        put(FAR_TRACK, FAR_SECTOR, pack(">4sBBH", b"RRSP", len(HULLS), 1,
+                                      sum(payload) & 0xFFFF) + payload)
+        print(f"RRSP: {len(HULLS)} hulls, {FACINGS} facings, {len(sprites)} sprite bytes, "
+              f"{used}/{total} RAM bytes, tracks 3–4 ({FAR_SECTORS} sectors).")
     put(1, 1, header)
     put(MESH_TRACK, MESH_SECTOR, meshes)
     put(RRM3_TRACK, RRM3_SECTOR, extended)
@@ -153,5 +177,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--event-runner", type=Path)
+    parser.add_argument("--far-boot", type=Path)
+    parser.add_argument("--far-overlay", type=Path)
     args = parser.parse_args()
-    build_disk(args.output, args.event_runner.read_bytes() if args.event_runner else None)
+    build_disk(args.output, *(path.read_bytes() if path else None
+                              for path in (args.event_runner, args.far_boot, args.far_overlay)))

@@ -26,6 +26,18 @@ EVENT_IMPORTS = {
     "laser": "laser_sound", "hit": "hit_sound", "explosion": "explosion_sound",
     "dock": "dock_sound", "click": "easy_mode_sound",
 }
+FAR_SYMBOLS = """
+FAR_BOOT FAR_BASE FAR_LIMIT FAR_FRAME FAR_SLOTS far_frame_hook far_fleet_loaded
+disk_mesh_left disk_desc_size disk_read_run disk_checksum render_frame scenario_active
+scene_render cockpit_render god_mode scanner_contact scanner_contacts ship_pos
+camera_identity camera_matrix_q7 dot3 objects object_centers OBJ_FLAGS INACTIVE STATION
+OBJ_SIZE NEAR_Z cobra_mesh viper_mesh OVERLAY_BASE MESH_TABLE HULL_COUNT OBJ_SIDE
+OBJ_HP OBJ_POS OBJ_VEL OBJ_MATRIX ROLE_COMBAT HOSTILE OBJ_MUZZLE scenario_bind_slot
+SIDE_HOSTILE SIDE_NEUTRAL SIDE_FRIENDLY target_lock update_centers undo_flag
+load_project_center project_point project_component project_star_component project_view_y
+reciprocal_z mul_hi CX project_xy view_top view_bottom
+view_left view_right FB_STRIDE back_buf
+""".split()
 
 
 def read_symbols(output):
@@ -75,6 +87,31 @@ def build_event_runner(project, build, platforms):
             or not common["EVENT_STAGE"] + 768 <= common["EVENT_MESH_TAIL"] <= 0x8000 - 17 * 256):
         sys.exit("Scenario overlay or relocated meshes exceed their assigned RAM region.")
     print(f"Scenario overlay: {size} bytes on disk, {runtime_size} bytes installed at $4800.")
+
+
+def build_far_fleet(project, build, common, publish_cartridge_symbols):
+    with TemporaryDirectory() as temp:
+        imports = ["        SETDP $02"]
+        imports.extend(f"{name} EQU ${common[name]:04X}" for name in FAR_SYMBOLS)
+        Path(temp, "far_imports.asm").write_text("\n".join(imports) + "\n")
+        for source in ("far_boot", "far_fleet"):
+            output = build / source
+            assemble(project, source + ".asm", [
+                f"-I{temp}", f"--output={output}.bin",
+                f"--symbol-dump={output}.sym", f"--list={output}.lst",
+            ])
+    overlay = build / "far_fleet"
+    symbols = read_symbols(overlay)
+    if (symbols["far_hull_data"] != common["FAR_FRAME"] + overlay.with_suffix(".bin").stat().st_size
+            or common["far_frame_hook"] != common["celestial_ram_end"]
+            or common["far_fleet_loaded"] >= common["reciprocal_z"]):
+        sys.exit("Far fleet code or dispatch state exceeds its assigned RAM region.")
+    if publish_cartridge_symbols:
+        exports = "".join(f"{symbol} EQU ${value:04X}\n"
+                          for symbol, value in sorted(symbols.items()) if symbol not in common)
+        for name in ("rimrunner-coco2", "rimrunner"):
+            with (build / f"{name}.sym").open("a") as output:
+                output.write(exports)
 
 
 def finish_cartridge(output):
@@ -222,10 +259,13 @@ def main():
                 for extension in ("rom", "ccc", "sym", "lst", "map"):
                     shutil.copyfile(output.with_suffix(f".{extension}"), build / f"rimrunner.{extension}")
     build_event_runner(project, build, platforms)
+    build_far_fleet(project, build, platforms["coco2"], "coco2" in targets)
 
     disk = build / "rimrunner.dsk"
     subprocess.run([sys.executable, "-B", str(project / "tools/build_disk.py"), str(disk),
-                    "--event-runner", str(build / "scenario_events.bin")], check=True)
+                    "--event-runner", str(build / "scenario_events.bin"),
+                    "--far-boot", str(build / "far_boot.bin"),
+                    "--far-overlay", str(build / "far_fleet.bin")], check=True)
     if disk.stat().st_size != 161280:
         sys.exit("Disk image generation failed.")
 

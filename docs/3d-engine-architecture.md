@@ -206,7 +206,17 @@ Both targets use the 161,280-byte `rimrunner.dsk`. The game reads both RRM2 and 
 mesh packs. The disk builder currently emits the 11-hull RRM3 pack with face-attached
 detail edges.
 
-Run `python -B tools/test_math3d.py` for ten tests covering mesh, rotation, projection, orbital and save determinism, and descriptor layout. The 180-step tests check the fixed docking axis, the alignment of hostile velocity with the rendered nose, and maximum pre-rounding projection error. The measured maxima were 0.0365 px for Cobra, 0.0418 px for Coriolis, and 0.0432 px for Viper. The extended center projection error through 1020 units was 0.0764 px before rounding.
+Run `python -B tools/test_math3d.py` for 11 tests covering mesh, rotation, projection, orbital and save determinism, and descriptor layout. The 180-step tests check the fixed docking axis, the alignment of hostile velocity with the rendered nose, and maximum pre-rounding projection error. The measured maxima were 0.0365 px for Cobra, 0.0418 px for Coriolis, and 0.0432 px for Viper. The extended center projection error through 1020 units was 0.0764 px before rounding.
+
+### CoCo 1/2 hybrid far fleet
+
+Track 1 holds the legacy mesh pack and the disk directory. Directory bytes 32–255 carry a checksummed bootstrap for 32 KiB CoCo 1/2. Track 2 holds the scenario sector and its event runner. The 30 RRSP sectors span track 3 sectors 1–18 and track 4 sectors 1–12, loading at `$6000–$7DFF`. The CoCo 3 mesh pack starts at track 5 sector 1 on new disks. The CoCo 3 reader also accepts legacy disks with the pack at track 3 sector 1. Track 34 retains the Commander save.
+
+The eight-byte RRSP header holds the signature, hull count, version and 16-bit payload checksum. The executable and state precede a hull index, facing radii and 5,120 bytes of sprite rows. Each of the eight hulls has eight yaw octants in each of two pitch bands. Each facing stores an 8-byte 8×8 mask followed by a 32-byte 16×16 mask. A facing’s radius is that of a circle with the same area as the projected silhouette. The larger mask is selected when that radius projects to at least six pixels.
+
+The far fleet runs in the default hybrid arena. Each 12-byte record carries a hull ID, side, flags, three signed Q8.8 positions and three signed Q4.4 velocities. These formats have eight and four fractional bits respectively. A ship with a camera depth below 80 units can exchange tiers with an eligible wireframe ship at least 16 units deeper. Demotion quantizes velocity to 1/16 world unit per frame and clamps it to ±127/16. The blitter clips to the active viewport and marks the page for a rectangle clear on reuse. The five camera-relative centers also feed the Pilot scanner.
+
+The CoCo 2 symbol files expose `far_fleet_loaded` (byte), `far_fleet_drawn` (byte), `far_fleet_small` (byte), `far_fleet_large` (byte) and `far_promotions` (word). Use `tools/verify_far_fleet.lua` in MAME with `coco2b -ramsize 32K -ext multi`, the cartridge in Slot 1 and the floppy controller in Slot 4. Set `RIMRUNNER_VERIFY_SYMBOLS` to the CoCo 2 symbol file and `RIMRUNNER_FAR_SCREENSHOT` to the PNG name.
 
 ### Full Pilot rendering profile
 
